@@ -1,8 +1,16 @@
 // Brandavox Terms of Use Page
 // Location: src/app/terms/page.tsx
 
+import type { Metadata } from 'next';
 import React from 'react';
 import Link from 'next/link';
+
+export const metadata: Metadata = {
+  title: 'Terms of Use',
+  description:
+    'The terms that govern use of Striloop, the Brandavox Ltd creation studio for story and faceless videos.',
+  alternates: { canonical: '/terms' },
+};
 import { ArrowLeft, Check, Lock, Shield } from 'lucide-react';
 
 export default function TermsOfUsePage() {

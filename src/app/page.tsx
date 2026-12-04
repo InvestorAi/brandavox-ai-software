@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { PRODUCT } from '@/lib/brand';
 import { TEMPLATES } from '@/lib/story/niches';
+import JsonLd from '@/components/JsonLd';
 
 const IDEA_CHIPS: { label: string; prompt: string }[] = [
   {
@@ -189,6 +190,7 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen bg-background text-text-primary flex flex-col font-sans selection:bg-accent selection:text-white">
+      <JsonLd />
       {/* NAV */}
       <header className="border-b border-border-custom bg-background/80 backdrop-blur-sm sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">

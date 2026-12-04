@@ -4,8 +4,22 @@
 // Renders PLANS from src/config/pricing.ts — the single source of plan
 // names, prices and credit allowances. No figures are hardcoded here.
 
+import type { Metadata } from 'next';
 import React from 'react';
 import Link from 'next/link';
+
+export const metadata: Metadata = {
+  title: 'Pricing — Pay for What You Create',
+  description:
+    'Striloop plans are set by how much you create: text credits for scripts and translation, image credits for storyboard pictures, and render credits for finished story videos. Every plan includes the full workspace.',
+  alternates: { canonical: '/pricing' },
+  openGraph: {
+    title: 'Striloop Pricing — Pay for What You Create',
+    description:
+      'Striloop plans are set by how much you create: text credits for scripts and translation, image credits for storyboard pictures, and render credits for finished story videos.',
+    url: '/pricing',
+  },
+};
 import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react';
 import { PRODUCT } from '@/lib/brand';
 import { PLANS, formatNgn, type PlanTier } from '@/config/pricing';

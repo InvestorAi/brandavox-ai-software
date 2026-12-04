@@ -1,8 +1,16 @@
 // Brandavox Privacy Policy Page
 // Location: src/app/privacy/page.tsx
 
+import type { Metadata } from 'next';
 import React from 'react';
 import Link from 'next/link';
+
+export const metadata: Metadata = {
+  title: 'Privacy Policy',
+  description:
+    'How Striloop and Brandavox Ltd collect, use and protect your information when you use the story and faceless video creation studio.',
+  alternates: { canonical: '/privacy' },
+};
 import { ArrowLeft, Check, Lock, Shield } from 'lucide-react';
 
 export default function PrivacyPolicyPage() {

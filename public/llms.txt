@@ -1,0 +1,44 @@
+# Striloop
+
+> Striloop is an AI creation studio from Brandavox Ltd for storytellers, faceless channel operators, YouTubers and media teams. You describe an idea, and Striloop helps you plan the story, write the script, create storyboard images, add motion and a voiceover, assemble the timeline and export a finished video — in one workspace, without a camera.
+
+## What it does
+
+- Story Studio: turns an idea, a template or a niche into a full script with an opening hook and a scene-by-scene storyboard you can edit and approve.
+- Image Studio: creates a picture for each scene of the storyboard, in a consistent style.
+- Motion Studio: gives the still scene images movement and scene timing, and assembles them into a timeline.
+- Voice Studio: turns the script into a voiceover narration. Voice Cloning lets you record a short sample of your own voice and narrate with it.
+- Rendering: combines script, images, motion and voice into one finished video file (MP4), in landscape or vertical formats.
+- Translation Studio: translates a script so the same story can be rendered again for a new audience.
+- Templates and niche library: starting formats for folktales and moral stories, retold Bible stories, mysteries, history told as story, money and business lessons, science wonders, human-interest stories and sports stories.
+- Other studios in the same workspace: a reels studio that cuts long videos into short captioned clips, and a design studio for covers, thumbnails and graphics.
+
+## Who it is for
+
+- Faceless channel operators who publish story videos without appearing on camera
+- Storytellers and YouTubers who want an idea-to-finished-video workflow in one place
+- Media teams and agencies producing story content for more than one channel
+
+## How it works
+
+1. Describe the idea in one sentence, or start from a template.
+2. Read and approve the script and scene breakdown; edit any line first.
+3. Generate a storyboard image for each scene, add motion, and choose or clone the narration voice.
+4. Render the finished video, download it and publish it on your own channels. Videos you create are yours to publish and monetise on your own channels.
+
+## Plans and credits
+
+Plans are set by how much you create. Every plan includes the full workspace. Three credit pools apply: text credits for scripts and translation, image credits for storyboard pictures, and render credits for finished videos. Current plan details are on the pricing page.
+
+## Key pages
+
+- Home: /
+- Pricing: /pricing
+- About the publisher: /about
+- Privacy policy: /privacy
+- Terms of use: /terms
+- Return policy: /return-policy
+
+## Publisher
+
+Striloop is a product of Brandavox Ltd.

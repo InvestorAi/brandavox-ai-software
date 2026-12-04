@@ -43,9 +43,9 @@ export default function AboutPage() {
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
           <div className="md:col-span-4 space-y-2">
             <span className="font-mono text-[10px] text-text-primary uppercase tracking-widest font-bold block">OUR ORIGIN</span>
-            <h3 className="font-display text-xl font-bold uppercase text-text-primary">
+            <h2 className="font-display text-xl font-bold uppercase text-text-primary">
               Swiss Precision. AI Execution.
-            </h3>
+            </h2>
           </div>
           <div className="md:col-span-8 space-y-4 text-sm leading-relaxed text-text-muted">
             <p>
@@ -67,9 +67,9 @@ export default function AboutPage() {
               <div className="w-8 h-8 rounded-badge bg-accent/5 border border-accent/10 flex items-center justify-center text-accent">
                 <Shield className="w-4 h-4" />
               </div>
-              <h4 className="font-display font-semibold text-xs text-text-primary uppercase tracking-wider">
+              <h3 className="font-display font-semibold text-xs text-text-primary uppercase tracking-wider">
                 Logical Isolation
-              </h4>
+              </h3>
               <p className="text-xs text-text-muted leading-relaxed">
                 All strategy databases are isolated at the schema level using PostgreSQL Row Level Security (RLS) policies, guaranteeing tenant data secrecy.
               </p>
@@ -79,9 +79,9 @@ export default function AboutPage() {
               <div className="w-8 h-8 rounded-badge bg-accent/5 border border-accent/10 flex items-center justify-center text-accent">
                 <Target className="w-4 h-4" />
               </div>
-              <h4 className="font-display font-semibold text-xs text-text-primary uppercase tracking-wider">
+              <h3 className="font-display font-semibold text-xs text-text-primary uppercase tracking-wider">
                 Humanoid Autonomy
-              </h4>
+              </h3>
               <p className="text-xs text-text-muted leading-relaxed">
                 We design AI agents to adapt, converse, and clone vocal patterns with realistic emotional dynamics that respect brand constraints.
               </p>
@@ -91,9 +91,9 @@ export default function AboutPage() {
               <div className="w-8 h-8 rounded-badge bg-accent/5 border border-accent/10 flex items-center justify-center text-accent">
                 <Eye className="w-4 h-4" />
               </div>
-              <h4 className="font-display font-semibold text-xs text-text-primary uppercase tracking-wider">
+              <h3 className="font-display font-semibold text-xs text-text-primary uppercase tracking-wider">
                 Modernist Design
-              </h4>
+              </h3>
               <p className="text-xs text-text-muted leading-relaxed">
                 We believe in high-contrast desaturated Swiss grids, layout grid lines, and typography scaling rather than colorful noise.
               </p>
