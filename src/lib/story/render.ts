@@ -1,0 +1,184 @@
+// Story render engine — image-motion MP4 assembly
+// Location: src/lib/story/render.ts
+//
+// Phase 1 rendering (PRD §9): a finished story video is assembled from the
+// storyboard stills — each scene gets a camera move (slow zoom or pan),
+// burned-in captions and a silent audio track — rendered with the
+// FFmpeg-class pipeline on the server. There is NO third-party AI video
+// generation in this phase; per-scene AI clips are Phase 2 and cost-gated.
+// Narration audio joins the render when a speech provider is provisioned
+// by the owner (the Voice step previews narration in the browser today);
+// until then the export carries captions + motion, and the render-ready
+// package (JSON + SRT) lets any editor finish the film.
+
+import { execFile } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import { ASPECT_DIMENSIONS, type StoryProject, type StoryScene } from './types';
+import { imageForPrompt } from './storyboard';
+
+const FPS = 25;
+
+export function rendersDir(): string {
+  return path.join(process.cwd(), 'renders');
+}
+
+export function renderedPath(storyId: string): string {
+  return path.join(rendersDir(), `${storyId}.mp4`);
+}
+
+function srtTime(totalSeconds: number): string {
+  const ms = Math.round((totalSeconds % 1) * 1000);
+  const s = Math.floor(totalSeconds) % 60;
+  const m = Math.floor(totalSeconds / 60) % 60;
+  const h = Math.floor(totalSeconds / 3600);
+  const pad = (n: number, l = 2) => String(n).padStart(l, '0');
+  return `${pad(h)}:${pad(m)}:${pad(s)},${pad(ms, 3)}`;
+}
+
+export function buildSrt(project: StoryProject): string {
+  let cursor = 0;
+  const blocks: string[] = [];
+  project.scenes.forEach((scene, i) => {
+    const start = cursor;
+    const end = cursor + scene.duration;
+    blocks.push(`${i + 1}\n${srtTime(start)} --> ${srtTime(end)}\n${scene.caption || scene.voiceover}\n`);
+    cursor = end;
+  });
+  return blocks.join('\n');
+}
+
+export interface RenderPlanScene {
+  sceneNumber: number;
+  image: string;
+  start: number;
+  duration: number;
+  caption: string;
+  voiceover: string;
+  motion: StoryScene['motion'];
+}
+
+export function buildRenderPlan(project: StoryProject): {
+  width: number;
+  height: number;
+  totalDuration: number;
+  scenes: RenderPlanScene[];
+} {
+  const { width, height } = ASPECT_DIMENSIONS[project.aspectRatio];
+  let cursor = 0;
+  const scenes = project.scenes.map((scene) => {
+    const entry: RenderPlanScene = {
+      sceneNumber: scene.sceneNumber,
+      image: scene.imageUrl || imageForPrompt(scene.imagePrompt, project.aspectRatio),
+      start: cursor,
+      duration: scene.duration,
+      caption: scene.caption || scene.voiceover,
+      voiceover: scene.voiceover,
+      motion: scene.motion,
+    };
+    cursor += scene.duration;
+    return entry;
+  });
+  return { width, height, totalDuration: cursor, scenes };
+}
+
+function runFfmpeg(args: string[], cwd?: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    execFile('ffmpeg', args, { cwd, timeout: 300000, maxBuffer: 1024 * 1024 * 32 }, (err, _stdout, stderr) => {
+      if (err) reject(new Error(`ffmpeg failed: ${String(stderr).slice(-600)}`));
+      else resolve();
+    });
+  });
+}
+
+function motionFilter(scene: StoryScene, width: number, height: number): string {
+  const frames = Math.max(1, Math.round(scene.duration * FPS));
+  const pre = `scale=${width * 2}:${height * 2}:force_original_aspect_ratio=increase,crop=${width * 2}:${height * 2}`;
+  const centre = `x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'`;
+  switch (scene.motion) {
+    case 'zoom-in':
+      return `${pre},zoompan=z='min(zoom+0.0012,1.35)':${centre}:d=${frames}:s=${width}x${height}:fps=${FPS}`;
+    case 'zoom-out':
+      return `${pre},zoompan=z='if(eq(on,1),1.35,max(zoom-0.0012,1))':${centre}:d=${frames}:s=${width}x${height}:fps=${FPS}`;
+    case 'pan-left':
+      return `${pre},zoompan=z='1.25':x='(iw-iw/zoom)*(1-on/${frames})':y='ih/2-(ih/zoom/2)':d=${frames}:s=${width}x${height}:fps=${FPS}`;
+    case 'pan-right':
+      return `${pre},zoompan=z='1.25':x='(iw-iw/zoom)*on/${frames}':y='ih/2-(ih/zoom/2)':d=${frames}:s=${width}x${height}:fps=${FPS}`;
+    default:
+      return `scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height}`;
+  }
+}
+
+export interface RenderResult {
+  file: string;
+  totalDuration: number;
+  captionsBurned: boolean;
+}
+
+export async function renderMp4(project: StoryProject): Promise<RenderResult> {
+  const plan = buildRenderPlan(project);
+  const { width, height } = plan;
+  const outDir = rendersDir();
+  fs.mkdirSync(outDir, { recursive: true });
+  const tmp = path.join(outDir, `.tmp-${project.id}`);
+  fs.rmSync(tmp, { recursive: true, force: true });
+  fs.mkdirSync(tmp, { recursive: true });
+
+  try {
+    // 1. Fetch scene stills
+    const imageFiles: string[] = [];
+    for (let i = 0; i < plan.scenes.length; i++) {
+      const res = await fetch(plan.scenes[i].image);
+      if (!res.ok) throw new Error(`Could not fetch scene image ${i + 1} (HTTP ${res.status})`);
+      const buf = Buffer.from(await res.arrayBuffer());
+      const file = path.join(tmp, `scene-${i}.jpg`);
+      fs.writeFileSync(file, buf);
+      imageFiles.push(file);
+    }
+
+    // 2. Render one segment per scene
+    const segmentFiles: string[] = [];
+    for (let i = 0; i < project.scenes.length; i++) {
+      const scene = project.scenes[i];
+      const seg = path.join(tmp, `seg-${i}.mp4`);
+      const filter = motionFilter(scene, width, height);
+      const args =
+        scene.motion === 'static'
+          ? ['-y', '-loop', '1', '-i', imageFiles[i], '-filter_complex', `[0:v]${filter},format=yuv420p[v]`, '-map', '[v]', '-t', String(scene.duration), '-r', String(FPS), '-c:v', 'libx264', '-preset', 'veryfast', seg]
+          : ['-y', '-i', imageFiles[i], '-filter_complex', `[0:v]${filter},format=yuv420p[v]`, '-map', '[v]', '-c:v', 'libx264', '-preset', 'veryfast', seg];
+      await runFfmpeg(args, tmp);
+      segmentFiles.push(seg);
+    }
+
+    // 3. Concatenate segments
+    const listFile = path.join(tmp, 'list.txt');
+    fs.writeFileSync(listFile, segmentFiles.map((f) => `file '${path.basename(f)}'`).join('\n'), 'utf-8');
+    const joined = path.join(tmp, 'joined.mp4');
+    await runFfmpeg(['-y', '-f', 'concat', '-safe', '0', '-i', 'list.txt', '-c', 'copy', 'joined.mp4'], tmp);
+
+    // 4. Burn captions + add silent audio track (fall back to no captions if the subtitle burn fails)
+    fs.writeFileSync(path.join(tmp, 'subs.srt'), buildSrt(project), 'utf-8');
+    const finalFile = renderedPath(project.id);
+    let captionsBurned = true;
+    const baseArgs = ['-y', '-i', 'joined.mp4', '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo'];
+    try {
+      await runFfmpeg(
+        [
+          ...baseArgs,
+          '-vf',
+          "subtitles=subs.srt:force_style='FontName=DejaVu Sans,FontSize=17,PrimaryColour=&HFFFFFF,OutlineColour=&H80000000,BorderStyle=1,Outline=2,Shadow=0,Alignment=2,MarginV=36'",
+          '-c:v', 'libx264', '-preset', 'veryfast', '-c:a', 'aac', '-shortest', 'out.mp4',
+        ],
+        tmp
+      );
+    } catch {
+      captionsBurned = false;
+      await runFfmpeg([...baseArgs, '-c:v', 'copy', '-c:a', 'aac', '-shortest', 'out.mp4'], tmp);
+    }
+    fs.copyFileSync(path.join(tmp, 'out.mp4'), finalFile);
+    void joined;
+    return { file: finalFile, totalDuration: plan.totalDuration, captionsBurned };
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}

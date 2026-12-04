@@ -5,41 +5,27 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard,
-  Target,
-  Users,
-  Megaphone,
-  Calendar,
-  Sparkles,
-  MessageSquare,
-  Code2,
   LogOut,
-  ChevronUp,
   Mic,
   Image,
-  Cpu,
   Film,
   Palette,
-  Fingerprint,
+  Code2,
   Terminal,
-  ListTodo,
-  HardDrive,
-  CreditCard,
-  Radio,
-  Bot,
-  Globe,
-  TrendingUp,
-  Mail,
-  GitBranch,
   Plug,
   Languages,
-  Music,
   Volume2,
   Video,
+  Clapperboard,
+  ListTodo,
+  Settings,
   ChevronLeft,
   ChevronRight
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { PRODUCT } from '@/lib/brand';
+import { getPlan, loadCreditState, remaining, type CreditState } from '@/lib/credits/credits';
 
 interface SidebarProps {
   className?: string;
@@ -57,67 +43,61 @@ interface NavSection {
   items: NavItem[];
 }
 
+// Striloop navigation — focused for storytellers (PRD §7).
+// Modules that do not serve story production (finance, brands/clients CRM,
+// campaigns, ads, email, automations, listening, assistant, chat, creative,
+// identity, landing builder, stock/assets vaults) are PARKED: their code and
+// routes are retained in the repo, they are simply not part of this
+// product's navigation.
+const SECTIONS: NavSection[] = [
+  {
+    title: 'STUDIO',
+    items: [
+      { name: 'Dashboard', href: '/overview', icon: LayoutDashboard },
+      { name: 'Story Studio', href: '/story', icon: Clapperboard },
+      { name: 'Projects', href: '/projects', icon: ListTodo },
+    ],
+  },
+  {
+    title: 'CREATE',
+    items: [
+      { name: 'Image', href: '/image', icon: Image },
+      { name: 'Voice', href: '/voice', icon: Volume2 },
+      { name: 'Voice Cloning', href: '/voice-cloning', icon: Mic },
+      { name: 'Viral Reels', href: '/viral-reels', icon: Video },
+      { name: 'Motion', href: '/motion', icon: Film },
+      { name: 'Translation', href: '/translation', icon: Languages },
+      { name: 'Design', href: '/design', icon: Palette },
+    ],
+  },
+  {
+    title: 'DEVELOPER',
+    items: [
+      { name: 'Developer', href: '/developer', icon: Code2 },
+      { name: 'API Sandbox', href: '/developer/sandbox', icon: Terminal },
+      { name: 'Integrations', href: '/integrations', icon: Plug },
+    ],
+  },
+  {
+    title: 'SYSTEM',
+    items: [
+      { name: 'Settings', href: '/settings', icon: Settings },
+    ],
+  },
+];
+
 export function Sidebar({ className, onItemClick }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [credits, setCredits] = useState<CreditState | null>(null);
 
-  const sections: NavSection[] = [
-    {
-      title: 'COMMAND',
-      items: [
-        { name: 'Overview', href: '/overview', icon: LayoutDashboard },
-        { name: 'Project Studios', href: '/projects', icon: ListTodo },
-        { name: 'File Vault', href: '/assets', icon: HardDrive },
-        { name: 'Finance Hub', href: '/finance', icon: CreditCard },
-      ],
-    },
-    {
-      title: 'INTELLIGENCE',
-      items: [
-        { name: 'Brands', href: '/brands', icon: Target },
-        { name: 'Clients', href: '/clients', icon: Users },
-        { name: 'Voice Cloning', href: '/voice-cloning', icon: Mic },
-        { name: 'Voice Generation', href: '/voice', icon: Volume2 },
-        { name: 'Image Generator', href: '/image', icon: Image },
-        { name: 'Brand Identity', href: '/identity', icon: Fingerprint },
-        { name: 'Script Translation', href: '/translation', icon: Languages },
-        { name: 'Stock Assets', href: '/stock-assets', icon: Music },
-        { name: 'Social Listening', href: '/listening', icon: Radio },
-        { name: 'Neural Assistant', href: '/assistant', icon: Bot },
-      ],
-    },
-    {
-      title: 'OPERATIONS',
-      items: [
-        { name: 'Campaigns', href: '/campaigns', icon: Megaphone },
-        { name: 'Calendar', href: '/calendar', icon: Calendar },
-        { name: 'Creative Studio', href: '/creative', icon: Sparkles },
-        { name: 'Motion Ads', href: '/motion', icon: Film },
-        { name: 'Viral Reels AI', href: '/viral-reels', icon: Video },
-        { name: 'Design Studio', href: '/design', icon: Palette },
-        { name: 'Landing Builder', href: '/landing-builder', icon: Globe },
-        { name: 'Paid Ads Center', href: '/ads', icon: TrendingUp },
-        { name: 'Email Marketing', href: '/email', icon: Mail },
-        { name: 'Workflow Automation', href: '/automations', icon: GitBranch },
-        { name: 'Neural Utils', href: '/utils', icon: Cpu },
-      ],
-    },
-    {
-      title: 'TEAM',
-      items: [
-        { name: 'Collaboration', href: '/chat', icon: MessageSquare },
-      ],
-    },
-    {
-      title: 'DEVELOPER',
-      items: [
-        { name: 'API Settings', href: '/developer', icon: Code2 },
-        { name: 'Threat Sandbox', href: '/developer/sandbox', icon: Terminal },
-        { name: 'Integrations', href: '/integrations', icon: Plug },
-      ],
-    },
-  ];
+  useEffect(() => {
+    setCredits(loadCreditState());
+  }, [pathname]);
+
+  const plan = credits ? getPlan(credits.planId) : null;
+  const left = credits ? remaining(credits) : null;
 
   const handleLogout = async () => {
     try {
@@ -143,7 +123,7 @@ export function Sidebar({ className, onItemClick }: SidebarProps) {
           <div className="w-3.5 h-3.5 bg-accent shrink-0 animate-pulse" />
           {!isCollapsed && (
             <span className="font-display text-xs font-bold tracking-wider text-text-primary uppercase truncate font-mono">
-              BRANDAVOX AI
+              {PRODUCT.nameUpper}
             </span>
           )}
         </div>
@@ -172,7 +152,7 @@ export function Sidebar({ className, onItemClick }: SidebarProps) {
 
       {/* Navigation Links */}
       <nav className="flex-1 py-6 px-4 space-y-8 overflow-x-hidden">
-        {sections.map((section) => (
+        {SECTIONS.map((section) => (
           <div key={section.title} className="space-y-2">
             {!isCollapsed && (
               <span className="text-[10px] font-semibold text-text-muted font-mono tracking-widest px-3 block">
@@ -188,7 +168,7 @@ export function Sidebar({ className, onItemClick }: SidebarProps) {
                   <li key={item.name}>
                     <Link
                       href={item.href}
-                      onClick={() => onItemClick?.()}
+                      onClick={onItemClick}
                       className={cn(
                         'flex items-center gap-3 px-3 py-2.5 rounded-badge text-sm font-sans font-medium transition-all duration-150 relative group',
                         isActive
@@ -212,25 +192,34 @@ export function Sidebar({ className, onItemClick }: SidebarProps) {
         ))}
       </nav>
 
-      {/* Bottom Area - AI usage progress & Profile */}
+      {/* Bottom Area - live credit balance & Profile */}
       <div className="p-4 border-t border-border-custom space-y-4 bg-background/20 overflow-x-hidden">
-        {/* AI Progress Tracker */}
-        {!isCollapsed && (
-          <div className="p-3 bg-background border border-border-custom rounded-card space-y-2">
+        {!isCollapsed && credits && plan && left && (
+          <Link href="/settings" className="block p-3 bg-background border border-border-custom rounded-card space-y-2 hover:border-accent/50 transition-colors">
             <div className="flex justify-between text-[10px] font-mono font-medium text-text-muted uppercase">
-              <span>AI Credits</span>
-              <span>1.2k / 5k</span>
+              <span>{plan.name} plan</span>
+              <span className="text-accent">{left.renders} renders left</span>
             </div>
-            <div className="w-full h-1 bg-border-custom rounded-full overflow-hidden">
-              <div className="w-[24.8%] h-full bg-accent" />
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-[10px] font-mono text-text-muted">
+                <span>Text</span><span>{left.text.toLocaleString()}</span>
+              </div>
+              <div className="w-full h-1 bg-border-custom rounded-full overflow-hidden">
+                <div className="h-full bg-accent" style={{ width: `${plan.credits.text > 0 ? Math.min(100, (left.text / plan.credits.text) * 100) : 0}%` }} />
+              </div>
+              <div className="flex justify-between text-[10px] font-mono text-text-muted">
+                <span>Images</span><span>{left.images}</span>
+              </div>
+              <div className="w-full h-1 bg-border-custom rounded-full overflow-hidden">
+                <div className="h-full bg-accent" style={{ width: `${plan.credits.images > 0 ? Math.min(100, (left.images / plan.credits.images) * 100) : 0}%` }} />
+              </div>
             </div>
-          </div>
+          </Link>
         )}
 
         {/* User Card */}
         <div className={cn("flex items-center justify-between p-2 rounded-card hover:bg-background/40 transition-colors", isCollapsed ? "flex-col gap-3 py-3" : "")}>
           <div className="flex items-center gap-3 min-w-0">
-            {/* Mock User Initial Avatar */}
             <div className="w-8 h-8 rounded-full bg-accent/20 border border-accent/30 text-accent flex items-center justify-center font-mono text-sm font-bold shrink-0">
               GJ
             </div>

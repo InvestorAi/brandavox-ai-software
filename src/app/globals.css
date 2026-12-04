@@ -27,8 +27,10 @@
   --border-custom: rgba(255, 255, 255, 0.08);
   --text-primary: #f8fafc;
   --text-muted: #94a3b8;
-  --accent: #ea580c;
-  --accent-hover: #f97316;
+  /* Striloop provisional identity — Brandavox blue gradient family
+     (#2262FF → #00B6FF → #5EE3FF) per the house brand guide. */
+  --accent: #00b6ff;
+  --accent-hover: #5ee3ff;
 
   --font-display: "Space Grotesk", sans-serif;
   --font-sans: "Inter", sans-serif;
@@ -42,8 +44,8 @@
   --border-custom: #e2e8f0;
   --text-primary: #0f172a;
   --text-muted: #64748b;
-  --accent: #ea580c;
-  --accent-hover: #f97316;
+  --accent: #2262ff;
+  --accent-hover: #00b6ff;
 }
 
 body {

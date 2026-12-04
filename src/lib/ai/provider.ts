@@ -203,6 +203,77 @@ export class MockAIProvider implements AIProvider {
         ],
         immediateActions: ["Schedule account review sequence.", "Send turnaround survey link."]
       });
+    } else if (systemPrompt.includes('Story Architect Agent')) {
+      content = JSON.stringify({
+        title: "The Drummer Who Heard the Forest",
+        hook: "He was told never to beat the drum after dark — and the one night he did, the forest answered back.",
+        logline: "A young drummer breaks his village's oldest rule to save his sister, and learns why the rule was made.",
+        scenes: [
+          {
+            sceneNumber: 1,
+            act: 1,
+            visual: "A small village at dusk, cooking fires lit, an old drummer polishing a tall wooden drum outside his hut.",
+            imagePrompt: "African village at dusk, an elderly drummer polishing a tall carved wooden drum outside a mud-brick hut, warm firelight, cinematic still, earthy tones, photorealistic",
+            voiceover: "In the village of Umunna, one law was older than the chief himself: the drum must never sound after dark.",
+            caption: "The drum must never sound after dark",
+            duration: 6,
+            motion: "zoom-in"
+          },
+          {
+            sceneNumber: 2,
+            act: 1,
+            visual: "A young boy, Kamsi, watches his grandfather's hands on the drum, eyes full of questions.",
+            imagePrompt: "Young African boy watching his grandfather's hands resting on a tall carved wooden drum, firelight glow, close-up, cinematic still, photorealistic",
+            voiceover: "Young Kamsi asked why, every harmattan of his life. His grandfather only smiled and said: 'Because the forest is listening.'",
+            caption: "Because the forest is listening",
+            duration: 6,
+            motion: "static"
+          },
+          {
+            sceneNumber: 3,
+            act: 2,
+            visual: "Night. A small girl wanders toward the dark tree line, chasing a firefly, while the village sleeps.",
+            imagePrompt: "Small African girl at night walking toward a dark forest tree line chasing a glowing firefly, moonlight, tense mood, cinematic still, photorealistic",
+            voiceover: "Then came the night his little sister followed a firefly past the last compound — into the trees that had no paths.",
+            caption: "She followed the firefly into the trees",
+            duration: 6,
+            motion: "pan-right"
+          },
+          {
+            sceneNumber: 4,
+            act: 2,
+            visual: "Kamsi stands before the great drum in the dark, hands trembling above the skin, the village asleep behind him.",
+            imagePrompt: "Young African boy standing before a tall carved drum in darkness, hands trembling above the drum skin, moonlight rim light, cinematic still, photorealistic",
+            voiceover: "No torch could find her. No voice could reach her. Kamsi stood before the drum, and broke the oldest law in Umunna.",
+            caption: "He broke the oldest law",
+            duration: 7,
+            motion: "zoom-in"
+          },
+          {
+            sceneNumber: 5,
+            act: 3,
+            visual: "Deep forest at night: fireflies rise in thousands between the trees, lighting a path, as the drum's sound rolls through the dark.",
+            imagePrompt: "Deep African forest at night with thousands of fireflies rising between tall trees forming a glowing path, magical realism, cinematic still, photorealistic",
+            voiceover: "The forest answered — not with anger, but with light. Ten thousand fireflies rose, and made a road of gold between the trees.",
+            caption: "The forest answered with light",
+            duration: 7,
+            motion: "zoom-out"
+          },
+          {
+            sceneNumber: 6,
+            act: 3,
+            visual: "Dawn. The grandfather embraces both children beside the drum as the village gathers, the old man laughing through tears.",
+            imagePrompt: "African village at dawn, elderly drummer embracing a young boy and small girl beside a tall carved drum, villagers gathering, warm golden light, cinematic still, photorealistic",
+            voiceover: "The law was never to keep the drum silent. It was to keep its voice for the night it was truly needed. Some rules are not chains — they are savings.",
+            caption: "Some rules are savings, not chains",
+            duration: 8,
+            motion: "static"
+          }
+        ],
+        music: "Solo talking drum and soft strings, sparse in Act 1, heartbeat rhythm in Act 2, warm full strings at dawn.",
+        editingDirections: "Slow push-ins on story beats, captions bottom-centre in a clean sans-serif, firefly glow carried as the visual motif across Act 3.",
+        cta: "Follow for a new story every week — and tell us the oldest rule in your own village."
+      });
     } else if (systemPrompt.includes('Client Recovery & Win-Back Agent')) {
       content = JSON.stringify({
         recoveryPlan: ["Establish communication parity", "Deliver quick-win design assets", "Re-contract under performance deliverables"],

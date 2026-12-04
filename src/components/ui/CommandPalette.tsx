@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, LayoutDashboard, Target, Users, Megaphone, Calendar, Sparkles, MessageSquare, Code2, Key } from 'lucide-react';
+import { Search, LayoutDashboard, Clapperboard, Image, Volume2, Mic, Video, Film, Languages, Palette, ListTodo, Code2, Settings, Key } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { cn } from '@/lib/utils/cn';
 
@@ -19,15 +19,18 @@ interface CommandItem {
 }
 
 const commands: CommandItem[] = [
-  { name: 'Dashboard Overview', category: 'Navigation', href: '/overview', icon: LayoutDashboard },
-  { name: 'Brands Hub', category: 'Navigation', href: '/brands', icon: Target },
-  { name: 'Add New Brand', category: 'Intelligence', href: '/brands/new', icon: Target },
-  { name: 'Client CRM Directory', category: 'Navigation', href: '/clients', icon: Users },
-  { name: 'Campaigns Dashboard', category: 'Navigation', href: '/campaigns', icon: Megaphone },
-  { name: 'Content Calendar Planner', category: 'Navigation', href: '/calendar', icon: Calendar },
-  { name: 'Creative Studio AI Generators', category: 'Navigation', href: '/creative', icon: Sparkles },
-  { name: 'Collaboration Hub (Chat)', category: 'Navigation', href: '/chat', icon: MessageSquare },
-  { name: 'Developer Portal API Keys', category: 'Navigation', href: '/developer', icon: Code2 },
+  { name: 'Dashboard', category: 'Navigation', href: '/overview', icon: LayoutDashboard },
+  { name: 'Story Studio', category: 'Studio', href: '/story', icon: Clapperboard },
+  { name: 'Projects', category: 'Navigation', href: '/projects', icon: ListTodo },
+  { name: 'Image Studio', category: 'Create', href: '/image', icon: Image },
+  { name: 'Voice Studio', category: 'Create', href: '/voice', icon: Volume2 },
+  { name: 'Voice Cloning', category: 'Create', href: '/voice-cloning', icon: Mic },
+  { name: 'Viral Reels', category: 'Create', href: '/viral-reels', icon: Video },
+  { name: 'Motion', category: 'Create', href: '/motion', icon: Film },
+  { name: 'Translation', category: 'Create', href: '/translation', icon: Languages },
+  { name: 'Design Studio', category: 'Create', href: '/design', icon: Palette },
+  { name: 'Developer Portal API Keys', category: 'Developer', href: '/developer', icon: Code2 },
+  { name: 'Settings & Credits', category: 'System', href: '/settings', icon: Settings },
 ];
 
 export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {

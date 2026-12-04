@@ -306,6 +306,19 @@ function getMockMemories(agent: AgentType, brandId?: string, clientId?: string):
         },
         created_at: defaultCreatedAt
       }
+    ],
+    story: [
+      {
+        organization_id: defaultOrgId,
+        agent: 'story',
+        memory_type: 'storytelling_preference',
+        importance_score: 8,
+        content: {
+          insight: 'Stories land best when the moral is carried by the plot, never preached in the narration.',
+          impact: 'Write voiceover as scenes and dialogue beats; let the closing line state the meaning once, plainly.'
+        },
+        created_at: defaultCreatedAt
+      }
     ]
   };
 

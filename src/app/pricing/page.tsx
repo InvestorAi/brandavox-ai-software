@@ -1,0 +1,168 @@
+// Striloop — public pricing page
+// Location: src/app/pricing/page.tsx
+//
+// Renders PLANS from src/config/pricing.ts — the single source of plan
+// names, prices and credit allowances. No figures are hardcoded here.
+
+import React from 'react';
+import Link from 'next/link';
+import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react';
+import { PRODUCT } from '@/lib/brand';
+import { PLANS, formatNgn, type PlanTier } from '@/config/pricing';
+
+const FEATURE_ROWS: { key: keyof PlanTier['features']; label: string }[] = [
+  { key: 'storyArchitect', label: 'Story scripts & scene breakdowns' },
+  { key: 'storyboardImages', label: 'Storyboard images' },
+  { key: 'voiceStudio', label: 'Voice Studio narration' },
+  { key: 'voiceCloning', label: 'Voice cloning' },
+  { key: 'renders', label: 'Finished video renders' },
+  { key: 'translation', label: 'Script translation' },
+  { key: 'nicheLibrary', label: 'Niche & template library' },
+];
+
+const formatCredits = (n: number): string =>
+  n >= 1_000_000 ? `${(n / 1_000_000).toLocaleString('en-NG')}M` : n.toLocaleString('en-NG');
+
+export default function PricingPage() {
+  return (
+    <div className="min-h-screen bg-background text-text-primary flex flex-col font-sans selection:bg-accent selection:text-white">
+      {/* NAV */}
+      <header className="border-b border-border-custom bg-background/80 backdrop-blur-sm sticky top-0 z-40">
+        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+          <Link
+            href="/"
+            className="flex items-center gap-2 font-mono text-xs text-text-muted hover:text-text-primary transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to home</span>
+          </Link>
+
+          <div className="flex items-center gap-2">
+            <div className="w-3.5 h-3.5 bg-accent" />
+            <span className="font-display text-sm font-bold tracking-wider text-text-primary uppercase">
+              {PRODUCT.name}
+            </span>
+          </div>
+
+          <Link
+            href="/register"
+            className="bg-accent hover:bg-accent-hover text-white text-xs font-mono uppercase tracking-wider px-4 py-2.5 rounded-badge transition-colors flex items-center gap-1.5"
+          >
+            <span>Start creating</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-6 py-16 lg:py-20 w-full flex-1 space-y-14">
+        {/* Heading */}
+        <div className="max-w-2xl space-y-4">
+          <span className="font-mono text-xs text-accent uppercase tracking-widest font-semibold block">
+            Pricing
+          </span>
+          <h1 className="font-display text-4xl font-bold text-text-primary tracking-tight">
+            Pay for what you create
+          </h1>
+          <p className="text-sm md:text-base text-text-muted leading-relaxed">
+            Every plan includes the full workspace. What changes is how much you can
+            make: text credits cover scripts and translation, image credits cover
+            storyboard pictures, and render credits cover finished videos. Pick the
+            plan that matches how often you publish.
+          </p>
+        </div>
+
+        {/* Plan cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+          {PLANS.map((plan) => (
+            <div
+              key={plan.id}
+              className="bg-surface border border-border-custom rounded-card p-7 flex flex-col space-y-6"
+            >
+              <div className="space-y-2">
+                <h2 className="font-display font-bold text-lg text-text-primary">{plan.name}</h2>
+                <p className="text-xs text-text-muted leading-relaxed">{plan.blurb}</p>
+              </div>
+
+              <div className="flex items-baseline gap-1.5 pb-5 border-b border-border-custom/60">
+                <span className="font-display text-4xl font-bold text-text-primary">
+                  {formatNgn(plan.priceNgnMonthly)}
+                </span>
+                <span className="font-mono text-xs text-text-muted">/month</span>
+              </div>
+
+              {/* Credit pools */}
+              <div className="space-y-2.5">
+                <span className="text-[10px] font-mono uppercase tracking-widest text-text-muted block">
+                  Monthly credits
+                </span>
+                <ul className="space-y-2 text-xs">
+                  <li className="flex items-center justify-between bg-background border border-border-custom rounded-badge px-3.5 py-2.5">
+                    <span className="text-text-muted">Text credits</span>
+                    <span className="font-mono font-semibold text-text-primary">
+                      {formatCredits(plan.credits.text)}
+                    </span>
+                  </li>
+                  <li className="flex items-center justify-between bg-background border border-border-custom rounded-badge px-3.5 py-2.5">
+                    <span className="text-text-muted">Image credits</span>
+                    <span className="font-mono font-semibold text-text-primary">
+                      {formatCredits(plan.credits.images)}
+                    </span>
+                  </li>
+                  <li className="flex items-center justify-between bg-background border border-border-custom rounded-badge px-3.5 py-2.5">
+                    <span className="text-text-muted">Render credits</span>
+                    <span className="font-mono font-semibold text-text-primary">
+                      {formatCredits(plan.credits.renders)}
+                    </span>
+                  </li>
+                </ul>
+              </div>
+
+              {/* Features */}
+              <ul className="space-y-2.5 flex-1">
+                {FEATURE_ROWS.map((row) => {
+                  const included = plan.features[row.key];
+                  return (
+                    <li key={row.key} className="flex items-start gap-2 text-xs">
+                      {included ? (
+                        <Check className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" />
+                      ) : (
+                        <X className="w-3.5 h-3.5 text-text-muted shrink-0 mt-0.5" />
+                      )}
+                      <span className={included ? 'text-text-primary' : 'text-text-muted'}>
+                        {row.label}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              <Link
+                href={`/register?plan=${plan.id}`}
+                className="w-full font-mono text-xs uppercase tracking-wider py-3 rounded-badge font-semibold text-center transition-colors bg-background hover:bg-surface border border-border-custom text-text-primary hover:border-accent/50"
+              >
+                Choose {plan.name}
+              </Link>
+            </div>
+          ))}
+        </div>
+
+        <p className="text-xs text-text-muted leading-relaxed max-w-2xl">
+          Credits are counted as you work: writing and translating use text credits,
+          each storyboard picture uses one image credit, and each finished video uses
+          one render credit. You can move to a bigger plan whenever your publishing
+          grows.
+        </p>
+      </main>
+
+      {/* FOOTER */}
+      <footer className="border-t border-border-custom bg-surface py-10 text-xs text-text-muted">
+        <div className="max-w-7xl mx-auto px-6 flex flex-col sm:flex-row justify-between items-center gap-3 text-[10px] font-mono uppercase tracking-wider">
+          <span>© 2026 {PRODUCT.parentName}. All rights reserved.</span>
+          <span>
+            {PRODUCT.name} — {PRODUCT.parent}
+          </span>
+        </div>
+      </footer>
+    </div>
+  );
+}

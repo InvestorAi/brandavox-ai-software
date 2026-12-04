@@ -14,6 +14,7 @@ import contentPrompt from './prompts/content';
 import videoPrompt from './prompts/video';
 import crmPrompt from './prompts/crm';
 import recoveryPrompt from './prompts/recovery';
+import storyPrompt from './prompts/story';
 
 const promptBuilders: Record<AgentType, (memoryContext: string) => string> = {
   brand: brandPrompt,
@@ -22,6 +23,7 @@ const promptBuilders: Record<AgentType, (memoryContext: string) => string> = {
   video: videoPrompt,
   crm: crmPrompt,
   recovery: recoveryPrompt,
+  story: storyPrompt,
 };
 
 // ==========================================
@@ -150,6 +152,27 @@ export const recoveryAgentSchema = z.object({
   timeline: z.string(),
 });
 
+export const storyAgentSchema = z.object({
+  title: z.string(),
+  hook: z.string(),
+  logline: z.string(),
+  scenes: z.array(
+    z.object({
+      sceneNumber: z.number(),
+      act: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+      visual: z.string(),
+      imagePrompt: z.string(),
+      voiceover: z.string(),
+      caption: z.string(),
+      duration: z.number(),
+      motion: z.enum(['zoom-in', 'zoom-out', 'pan-left', 'pan-right', 'static']),
+    })
+  ),
+  music: z.string(),
+  cta: z.string(),
+  editingDirections: z.string(),
+});
+
 const agentSchemas: Record<AgentType, z.ZodSchema<any>> = {
   brand: brandAgentSchema,
   copy: copyAgentSchema,
@@ -157,6 +180,7 @@ const agentSchemas: Record<AgentType, z.ZodSchema<any>> = {
   video: videoAgentSchema,
   crm: crmAgentSchema,
   recovery: recoveryAgentSchema,
+  story: storyAgentSchema,
 };
 
 // Helper to strip markdown code fences from LLM responses if any

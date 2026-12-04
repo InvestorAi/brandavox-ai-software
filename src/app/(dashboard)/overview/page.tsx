@@ -1,224 +1,129 @@
 'use client';
 
-import React from 'react';
-import { DollarSign, Users as UsersIcon, Megaphone, Sparkles, Plus, Play, Download } from 'lucide-react';
+// Striloop Dashboard — replaces the base's agency-operations overview.
+// Everything shown here is the user's own data: their stories (from the
+// story store), their credit balance (local ledger) and studio shortcuts.
+// No invented metrics.
 
-import { PageHeader } from '@/components/ui/PageHeader';
-import { MetricCard } from '@/components/ui/MetricCard';
-import { OverviewCharts } from '@/components/dashboard/OverviewCharts';
-import { DataTable } from '@/components/ui/DataTable';
-import { kpiData, recentGenerations, dueTasks, activityLogs } from '@/lib/utils/mockData';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import {
+  ArrowRight, Clapperboard, Coins, Film, Image as ImageIcon, Languages,
+  LayoutDashboard, Mic, Palette, Sparkles, Video, Volume2,
+} from 'lucide-react';
+import type { StoryProject } from '@/lib/story/types';
+import { getPlan, loadCreditState, remaining, type CreditState } from '@/lib/credits/credits';
+import { TEMPLATES } from '@/lib/story/niches';
 
-export default function OverviewPage() {
-  // Pre-render cells on the server to pass to the DataTable client component
-  const mappedGenerations = recentGenerations.map((row) => ({
-    ...row,
-    agentCell: (
-      <span className="font-mono text-xs font-bold px-2 py-0.5 bg-background border border-border-custom rounded-badge uppercase text-accent">
-        {row.agent}
-      </span>
-    ),
-    promptCell: (
-      <span className="truncate max-w-xs block font-medium text-text-primary">
-        {row.prompt}
-      </span>
-    ),
-    tokensCell: (
-      <span className="font-mono text-xs text-text-primary">
-        {row.tokensUsed.toLocaleString()}
-      </span>
-    ),
-    timeCell: (
-      <span className="text-text-muted text-xs">
-        {row.timestamp}
-      </span>
-    ),
-  }));
+const STUDIOS = [
+  { name: 'Image', href: '/image', icon: ImageIcon, note: 'Scene art, covers and thumbnails' },
+  { name: 'Voice', href: '/voice', icon: Volume2, note: 'Narration voices for your stories' },
+  { name: 'Voice Cloning', href: '/voice-cloning', icon: Mic, note: 'Narrate in your own voice' },
+  { name: 'Viral Reels', href: '/viral-reels', icon: Video, note: 'Short-form fast lane' },
+  { name: 'Motion', href: '/motion', icon: Film, note: 'Movement and launch films' },
+  { name: 'Translation', href: '/translation', icon: Languages, note: 'Your scripts in other languages' },
+  { name: 'Design', href: '/design', icon: Palette, note: 'Titles, covers and channel art' },
+];
 
-  const generationColumns = [
-    { key: 'agent', displayKey: 'agentCell', header: 'Agent', sortable: true },
-    { key: 'prompt', displayKey: 'promptCell', header: 'Prompt Context' },
-    { key: 'tokensUsed', displayKey: 'tokensCell', header: 'Tokens', sortable: true },
-    { key: 'timestamp', displayKey: 'timeCell', header: 'Executed' },
-  ];
+export default function DashboardPage() {
+  const [stories, setStories] = useState<StoryProject[]>([]);
+  const [credits, setCredits] = useState<CreditState | null>(null);
 
-  // Pre-render task cells
-  const mappedTasks = dueTasks.map((row) => {
-    const priorityColors = {
-      urgent: 'bg-red-500/10 text-red-400 border-red-500/20 animate-pulse',
-      high: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
-      medium: 'bg-blue-500/10 text-blue-400 border-blue-500/20',
-      low: 'bg-zinc-500/10 text-zinc-400 border-zinc-700/20',
-    };
+  useEffect(() => {
+    setCredits(loadCreditState());
+    fetch('/api/story')
+      .then((r) => r.json())
+      .then((j) => { if (j.success) setStories(j.data); })
+      .catch(() => {});
+  }, []);
 
-    return {
-      ...row,
-      titleCell: (
-        <span className="font-medium text-text-primary block max-w-[180px] truncate">
-          {row.title}
-        </span>
-      ),
-      priorityCell: (
-        <span
-          className={`text-[9px] font-mono font-medium px-2 py-0.5 rounded-badge uppercase border ${
-            priorityColors[row.priority]
-          }`}
-        >
-          {row.priority}
-        </span>
-      ),
-      dueDateCell: (
-        <span className="text-text-muted text-xs">{row.dueDate}</span>
-      ),
-    };
-  });
-
-  const taskColumns = [
-    { key: 'title', displayKey: 'titleCell', header: 'Task Action' },
-    { key: 'client', header: 'Client', sortable: true },
-    { key: 'priority', displayKey: 'priorityCell', header: 'Priority', sortable: true },
-    { key: 'dueDate', displayKey: 'dueDateCell', header: 'Due Date' },
-  ];
-
-  const handleExportCSV = () => {
-    const csvContent = "data:text/csv;charset=utf-8,KPI,Value,Trend\n" +
-      `Revenue,${kpiData.revenue.value.replace(/,/g, '')},${kpiData.revenue.trend}\n` +
-      `Clients,${kpiData.clients.value},${kpiData.clients.trend}\n` +
-      `Campaigns,${kpiData.campaigns.value},${kpiData.campaigns.trend}\n` +
-      `Generations,${kpiData.generations.value.replace(/,/g, '')},${kpiData.generations.trend}\n`;
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", "brandavox_kpi_report.csv");
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
+  const plan = credits ? getPlan(credits.planId) : null;
+  const left = credits ? remaining(credits) : null;
+  const rendered = stories.filter((s) => s.status === 'exported').length;
 
   return (
-    <div className="space-y-8">
-      {/* Page Header */}
-      <PageHeader
-        title="Command Center"
-        description="Real-time agency operations, brand performance diagnostics, and campaign execution."
-        actions={
-          <div className="flex gap-2">
-            <button
-              onClick={handleExportCSV}
-              className="bg-surface border border-border-custom hover:border-accent text-text-primary hover:text-accent font-sans text-xs px-4 py-2.5 rounded-badge flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Export CSV</span>
-            </button>
-            <Link
-              href="/brands/new"
-              className="bg-surface border border-border-custom hover:border-accent text-text-primary hover:text-accent font-sans text-xs px-4 py-2.5 rounded-badge flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Create Brand</span>
-            </Link>
-            <Link
-              href="/creative"
-              className="bg-accent hover:bg-accent-hover text-white font-sans text-xs px-4 py-2.5 rounded-badge flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <Play className="w-3.5 h-3.5 fill-current" />
-              <span>Launch Agent</span>
-            </Link>
-          </div>
-        }
-      />
-
-
-      {/* Row 1: KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <MetricCard
-          title="Revenue (Monthly)"
-          value={kpiData.revenue.value}
-          trend={kpiData.revenue.trend}
-          icon={<DollarSign className="w-4 h-4 text-emerald-500" />}
-        />
-        <MetricCard
-          title="Active Clients"
-          value={kpiData.clients.value}
-          trend={kpiData.clients.trend}
-          icon={<UsersIcon className="w-4 h-4 text-blue-500" />}
-        />
-        <MetricCard
-          title="Active Campaigns"
-          value={kpiData.campaigns.value}
-          trend={kpiData.campaigns.trend}
-          icon={<Megaphone className="w-4 h-4 text-purple-500" />}
-        />
-        <MetricCard
-          title="AI Generations"
-          value={kpiData.generations.value}
-          trend={kpiData.generations.trend}
-          icon={<Sparkles className="w-4 h-4 text-accent" />}
-        />
+    <div className="space-y-10">
+      <div>
+        <h1 className="font-display text-2xl font-bold text-text-primary flex items-center gap-3">
+          <LayoutDashboard className="w-6 h-6 text-accent" /> Dashboard
+        </h1>
+        <p className="text-text-muted text-sm mt-1">Your stories, your credits, and every studio one click away.</p>
       </div>
 
-      {/* Row 2: Charts Panel */}
-      <OverviewCharts />
-
-      {/* Row 3: Operation Tables */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        {/* Recent AI Generations Table */}
-        <div className="space-y-3">
-          <h3 className="font-display font-semibold text-sm text-text-primary uppercase tracking-wider">
-            Recent AI Generations
-          </h3>
-          <DataTable
-            columns={generationColumns}
-            data={mappedGenerations}
-            searchKey="prompt"
-            searchPlaceholder="Filter promotions / ideas..."
-            pageSize={5}
-          />
+      {/* Quick start */}
+      <section className="bg-surface border border-border-custom rounded-card p-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="max-w-lg">
+          <h2 className="font-display text-lg font-semibold text-text-primary">Start a new story</h2>
+          <p className="text-text-muted text-sm mt-1">One idea is enough. The Story Architect writes the script; you approve it; the studio builds the film.</p>
         </div>
+        <Link href="/story" className="flex items-center gap-2 bg-accent text-slate-950 font-semibold text-sm px-5 py-2.5 rounded-badge hover:bg-accent-hover transition-colors">
+          <Clapperboard className="w-4 h-4" /> Open Story Studio <ArrowRight className="w-4 h-4" />
+        </Link>
+      </section>
 
-        {/* Due Tasks Checklist */}
-        <div className="space-y-3">
-          <h3 className="font-display font-semibold text-sm text-text-primary uppercase tracking-wider">
-            Operational Checklist
-          </h3>
-          <DataTable
-            columns={taskColumns}
-            data={mappedTasks}
-            searchKey="title"
-            searchPlaceholder="Search task checklists..."
-            pageSize={5}
-          />
+      {/* Real counts from the user's own workspace */}
+      <section className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="bg-surface border border-border-custom rounded-card p-5">
+          <p className="text-[10px] font-mono uppercase tracking-widest text-text-muted">Stories in progress</p>
+          <p className="font-display text-3xl font-bold text-text-primary mt-2">{stories.length}</p>
         </div>
-      </div>
+        <div className="bg-surface border border-border-custom rounded-card p-5">
+          <p className="text-[10px] font-mono uppercase tracking-widest text-text-muted">Films rendered</p>
+          <p className="font-display text-3xl font-bold text-text-primary mt-2">{rendered}</p>
+        </div>
+        <div className="bg-surface border border-border-custom rounded-card p-5">
+          <p className="text-[10px] font-mono uppercase tracking-widest text-text-muted">Plan</p>
+          <p className="font-display text-3xl font-bold text-text-primary mt-2">{plan?.name ?? '—'}</p>
+        </div>
+        <div className="bg-surface border border-border-custom rounded-card p-5">
+          <p className="text-[10px] font-mono uppercase tracking-widest text-text-muted flex items-center gap-1.5"><Coins className="w-3.5 h-3.5 text-accent" /> Renders left</p>
+          <p className="font-display text-3xl font-bold text-text-primary mt-2">{left?.renders ?? '—'}</p>
+        </div>
+      </section>
 
-      {/* Row 4: Workspace Activity Log Feed */}
-      <div className="bg-surface border border-border-custom rounded-card p-6 space-y-4 neumorphism-card-dark">
-        <h3 className="font-display font-semibold text-sm text-text-primary uppercase tracking-wider">
-          Workspace Activity Feed
-        </h3>
-
-        <div className="relative border-l border-border-custom pl-6 space-y-6 ml-3">
-          {activityLogs.map((log) => (
-            <div key={log.id} className="relative flex items-start justify-between text-sm">
-              {/* Timeline dot */}
-              <span className="absolute -left-[30px] top-1.5 w-2 h-2 rounded-full bg-accent border-4 border-surface ring-1 ring-border-custom" />
-              
-              <div className="space-y-1 font-sans">
-                <span className="font-bold text-text-primary">{log.user}</span>{' '}
-                <span className="text-text-muted">{log.action}</span>{' '}
-                <span className="font-mono text-xs text-text-primary bg-background/50 border border-border-custom px-1.5 py-0.5 rounded">
-                  {log.target}
-                </span>
-              </div>
-
-              <span className="font-mono text-[10px] text-text-muted shrink-0 ml-4">
-                {log.timeAgo}
-              </span>
+      {/* Recent stories */}
+      <section className="space-y-4">
+        <h2 className="font-display text-lg font-semibold text-text-primary">Recent stories</h2>
+        {stories.length === 0 ? (
+          <div className="border border-dashed border-border-custom rounded-card p-8 text-center space-y-3">
+            <p className="text-text-muted text-sm">Nothing here yet — your first story is one idea away.</p>
+            <div className="flex flex-wrap justify-center gap-2">
+              {TEMPLATES.slice(0, 3).map((t) => (
+                <Link key={t.slug} href={`/story?template=${t.slug}`} className="text-xs px-3 py-1.5 rounded-full border border-border-custom text-text-muted hover:text-text-primary hover:border-accent transition-colors">
+                  Start from: {t.name}
+                </Link>
+              ))}
             </div>
-          ))}
+          </div>
+        ) : (
+          <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {stories.slice(0, 6).map((s) => (
+              <Link key={s.id} href={`/story/${s.id}`} className="block bg-surface border border-border-custom rounded-card p-5 hover:border-accent/60 transition-colors group">
+                <h3 className="font-display font-semibold text-text-primary group-hover:text-accent transition-colors leading-snug">{s.title}</h3>
+                <p className="text-text-muted text-sm mt-2 line-clamp-2">{s.logline || s.idea}</p>
+                <p className="text-[11px] font-mono text-text-muted mt-3">{s.scenes.length} scenes · {s.aspectRatio} · {s.platform}</p>
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Studios */}
+      <section className="space-y-4">
+        <h2 className="font-display text-lg font-semibold text-text-primary flex items-center gap-2"><Sparkles className="w-5 h-5 text-accent" /> Studios</h2>
+        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {STUDIOS.map((s) => {
+            const Icon = s.icon;
+            return (
+              <Link key={s.href} href={s.href} className="bg-surface border border-border-custom rounded-card p-5 hover:border-accent/60 transition-colors group block">
+                <Icon className="w-5 h-5 text-accent" />
+                <h3 className="font-display font-semibold text-text-primary mt-2 group-hover:text-accent transition-colors">{s.name}</h3>
+                <p className="text-text-muted text-sm mt-1">{s.note}</p>
+              </Link>
+            );
+          })}
         </div>
-      </div>
+      </section>
     </div>
   );
 }

@@ -1,493 +1,598 @@
-// Brandavox AI Swiss Modernist Landing Page
+// Striloop — public landing page
 // Location: src/app/page.tsx
+//
+// Structure modelled on a story-video studio homepage: prompt-first hero,
+// template cards, studio grid, how-it-works, FAQ. All copy is original and
+// describes only what the Phase 1 product does: scripts, storyboard images
+// with motion, voiceover, finished MP4 renders and script translation.
 
-import React from 'react';
+'use client';
+
+import React, { useState } from 'react';
 import Link from 'next/link';
-import { 
-  Sparkles, 
-  Layers, 
-  Activity, 
-  Terminal, 
-  Calendar, 
-  MessageSquare, 
-  ArrowRight, 
-  Check, 
-  Cpu, 
-  Shield, 
-  ExternalLink,
-  Lock,
-  Mic,
-  Image,
+import { useRouter } from 'next/navigation';
+import {
+  ArrowRight,
+  BookOpen,
+  Check,
+  ChevronDown,
+  Clapperboard,
   Film,
-  Palette,
   Fingerprint,
-  HardDrive,
-  CreditCard,
-  Radio,
-  Bot,
-  Globe,
-  TrendingUp,
-  Mail,
-  GitBranch,
+  Image as ImageIcon,
   Languages,
-  Music,
-  Volume2,
-  Video,
-  ListTodo
+  Mic,
+  Palette,
+  PenLine,
+  Scissors,
+  Sparkles,
+  Wand2,
 } from 'lucide-react';
+import { PRODUCT } from '@/lib/brand';
+import { TEMPLATES } from '@/lib/story/niches';
+
+const IDEA_CHIPS: { label: string; prompt: string }[] = [
+  {
+    label: 'Tell a folktale',
+    prompt:
+      'A folktale about a proud young hunter who breaks the oldest rule of the forest, and what answers him on the walk home.',
+  },
+  {
+    label: 'Retell a Bible story',
+    prompt:
+      'Retell the story of Esther going before the king — start at the moment of danger, then show how she got there.',
+  },
+  {
+    label: 'Explain a mystery',
+    prompt:
+      'Explain the mystery of a ship found sailing with no crew on board — what was found, what is known, and the one detail nobody can explain.',
+  },
+  {
+    label: 'Teach a money lesson',
+    prompt:
+      'A market trader who sells out every day but never has money left at the end of the week — tell his story and show where the money leaks.',
+  },
+  {
+    label: 'History in minutes',
+    prompt:
+      'Tell the story of the day a small river town became the centre of an empire\u2019s gold trade, through the people who were there.',
+  },
+];
+
+const STUDIOS = [
+  {
+    icon: BookOpen,
+    name: 'Story Studio',
+    description: 'Turn an idea into a full script with scenes, hooks and narration.',
+    href: '/story',
+  },
+  {
+    icon: ImageIcon,
+    name: 'Image Studio',
+    description: 'Create the pictures for each scene of your storyboard.',
+    href: '/image',
+  },
+  {
+    icon: Mic,
+    name: 'Voice Studio',
+    description: 'Turn your script into a clear, natural voiceover.',
+    href: '/voice',
+  },
+  {
+    icon: Fingerprint,
+    name: 'Voice Cloning',
+    description: 'Record your own voice once and narrate with it any time.',
+    href: '/voice-cloning',
+  },
+  {
+    icon: Scissors,
+    name: 'Viral Reels Studio',
+    description: 'Cut long videos into short clips with captions, ready to share.',
+    href: '/viral-reels',
+  },
+  {
+    icon: Clapperboard,
+    name: 'Motion Studio',
+    description: 'Bring still images to life with movement and scene timing.',
+    href: '/motion',
+  },
+  {
+    icon: Languages,
+    name: 'Translation Studio',
+    description: 'Translate your scripts so the same story can reach new audiences.',
+    href: '/translation',
+  },
+  {
+    icon: Palette,
+    name: 'Design Studio',
+    description: 'Design covers, thumbnails and graphics for your videos.',
+    href: '/design',
+  },
+];
+
+const CAPABILITIES = [
+  {
+    icon: PenLine,
+    title: 'A script that knows where it is going',
+    body: `Start from an idea, a template or a niche you want to build a channel around. ${PRODUCT.name} writes the full script — opening hook, scene by scene — and breaks it into a storyboard you can read, edit and approve before anything is made.`,
+    points: ['Full script with scene breakdown', 'Hooks written for the first seconds', 'Edit any line before you proceed'],
+  },
+  {
+    icon: ImageIcon,
+    title: 'Pictures and a voice for every scene',
+    body: 'Each scene gets its own image, and the Motion Studio gives those images movement. Pick a voice for the narration, or clone your own, and hear the whole story read the way you wrote it.',
+    points: ['One image per scene, in a consistent style', 'Images brought to life with motion', 'Stock voices, or your own cloned voice'],
+  },
+  {
+    icon: Film,
+    title: 'One finished video, ready to publish',
+    body: 'When the script, pictures and voice are ready, render everything into a single finished MP4 — scenes, motion, voiceover and timing already combined. Translate the script and render again to reach a new audience with the same story.',
+    points: ['Finished MP4 renders', 'Landscape and vertical formats', 'Translate a script and re-render'],
+  },
+];
+
+const STEPS = [
+  {
+    title: 'Describe the idea',
+    body: 'Type what the story is about, or start from a template. One sentence is enough to begin.',
+  },
+  {
+    title: 'Approve the script',
+    body: 'Read the script and scene breakdown. Change anything. Nothing is made until you are happy with the words.',
+  },
+  {
+    title: 'Storyboard & voice',
+    body: 'Generate an image for each scene, add motion, and choose or clone the voice that tells the story.',
+  },
+  {
+    title: 'Render & publish',
+    body: 'Render the finished video as an MP4, download it, and publish it wherever your audience watches.',
+  },
+];
+
+const FAQS = [
+  {
+    q: `What is ${PRODUCT.name}?`,
+    a: `${PRODUCT.name} is a creation studio for story videos. You describe an idea, and it helps you write the script, create pictures for each scene, add a voiceover, and render everything into one finished video — all in one workspace, instead of five different tools.`,
+  },
+  {
+    q: 'What can I make with it?',
+    a: 'Story videos of many kinds: folktales and moral stories, Bible stories retold, mysteries, history told as story, money and business lessons, science wonders, human-interest stories and sports stories. Templates give you proven formats to start from, in landscape for long videos or vertical for shorts and reels.',
+  },
+  {
+    q: 'Do I need a camera or a studio?',
+    a: 'No. The videos are built from your script, generated scene images with motion, and a voiceover. You never need to appear on camera — that is the point. If you want your own voice on the narration, you can record a short sample and clone it.',
+  },
+  {
+    q: 'How do credits work?',
+    a: 'Each plan comes with three credit pools: text credits for scripts and translation, image credits for storyboard pictures, and render credits for finished videos. Writing and planning are cheap; images and renders are counted per piece, so you always know what a video will cost before you make it.',
+  },
+  {
+    q: 'Can I use what I make commercially?',
+    a: `Yes. Videos you create with ${PRODUCT.name} are yours to publish and monetise on your own channels. You are responsible for the stories you choose to tell — make sure any story, character or material you base a video on is yours to use.`,
+  },
+  {
+    q: 'What do I need to start?',
+    a: 'An account and an idea. The Free plan lets you explore the studios, browse the niche library and plan your first stories. When you are ready to generate scripts, images, voices and renders, choose a paid plan that fits how much you publish.',
+  },
+];
 
 export default function LandingPage() {
-  const features = [
-    {
-      icon: <Cpu className="w-5 h-5 text-accent" />,
-      title: "Brand Intelligence Engine",
-      description: "Map target positioning guidelines, vocabulary rules, audience personas, and voice guidelines to establish a secure multi-tenant brand brain.",
-      href: "/brands"
-    },
-    {
-      icon: <Video className="w-5 h-5 text-accent" />,
-      title: "AI Viral Reels Creator",
-      description: "Crop, voiceover, and color grade video reels in 4K/8K. Generate viral hashtags and dynamic caption overlays automatically.",
-      href: "/viral-reels"
-    },
-    {
-      icon: <Mic className="w-5 h-5 text-accent" />,
-      title: "Voice Cloning Studio",
-      description: "Clone speaker characteristics via browser mic recordings. Generate WAV/MP3 assets with advanced custom voice weights.",
-      href: "/voice-cloning"
-    },
-    {
-      icon: <Volume2 className="w-5 h-5 text-accent" />,
-      title: "Emotional Voice Generator",
-      description: "Synthesize script reads using global accents (including Nigerian) and customize emotion profiles for maximum engagement.",
-      href: "/voice"
-    },
-    {
-      icon: <Sparkles className="w-5 h-5 text-accent" />,
-      title: "Creative Video Studio",
-      description: "Auto-generate multi-scene script storyboards containing camera directions, scene durations, and Midjourney image configurations.",
-      href: "/creative"
-    },
-    {
-      icon: <Image className="w-5 h-5 text-accent" />,
-      title: "4K Image Generator",
-      description: "Create campaign graphics, social covers, and visual assets at up to 8K resolutions with immediate previews.",
-      href: "/image"
-    },
-    {
-      icon: <Film className="w-5 h-5 text-accent" />,
-      title: "Neural Motion Ads",
-      description: "Animate keyframes, preview motion timeline sequences, and compile responsive CSS ad layouts for distribution.",
-      href: "/motion"
-    },
-    {
-      icon: <Languages className="w-5 h-5 text-accent" />,
-      title: "Script Translation Desk",
-      description: "Translate marketing copies and scripts into global dialects or localized slang while strictly preserving the brand voice.",
-      href: "/translation"
-    },
-    {
-      icon: <MessageSquare className="w-5 h-5 text-accent" />,
-      title: "Collaboration Chat Hub",
-      description: "Engage in real-time chat with inline agent mentions, AI humanoid autoresponders, and full-screen video meetings.",
-      href: "/chat"
-    },
-    {
-      icon: <HardDrive className="w-5 h-5 text-accent" />,
-      title: "Secure Asset Vault",
-      description: "Upload, store, and manage files, templates, and raw drafts in an isolated, multi-tenant asset vault.",
-      href: "/assets"
-    },
-    {
-      icon: <ListTodo className="w-5 h-5 text-accent" />,
-      title: "Project Kanban Command",
-      description: "Organize workflows, track backlogs, and manage campaign milestones on an interactive, high-contrast visual board.",
-      href: "/projects"
-    },
-    {
-      icon: <CreditCard className="w-5 h-5 text-accent" />,
-      title: "Profit & Finance Hub",
-      description: "Calculate expected project profits, build design proposals, track campaign budgets, and print sleek client invoices.",
-      href: "/finance"
-    },
-    {
-      icon: <Radio className="w-5 h-5 text-accent" />,
-      title: "Social Listening Engine",
-      description: "Track search term popularity, monitor competitor brand sentiment, and analyze changing audience trends.",
-      href: "/listening"
-    },
-    {
-      icon: <Bot className="w-5 h-5 text-accent" />,
-      title: "Neural AI Assistant",
-      description: "Interact with an isolated conversational chatbot that holds local memory context of your active marketing projects.",
-      href: "/assistant"
-    },
-    {
-      icon: <GitBranch className="w-5 h-5 text-accent" />,
-      title: "Workflow Automations",
-      description: "Build visual automation pathways with custom node triggers, database syncs, and third-party webhook receivers.",
-      href: "/automations"
-    },
-    {
-      icon: <Terminal className="w-5 h-5 text-accent" />,
-      title: "Threat Sandbox Console",
-      description: "Monitor rate-limit interceptions, trace security logs, and inspect burner email registration blocks.",
-      href: "/developer/sandbox"
-    },
-    {
-      icon: <Shield className="w-5 h-5 text-accent" />,
-      title: "Developer API Portal",
-      description: "Provision scoped access keys, configure webhook listener routes, and review audit trail logs.",
-      href: "/developer"
-    },
-    {
-      icon: <Palette className="w-5 h-5 text-accent" />,
-      title: "Design Studio Canvas",
-      description: "Design corporate graphics, logos, and layouts directly on a modernist canvas with high-quality SVG export.",
-      href: "/design"
-    }
-  ];
+  const router = useRouter();
+  const [idea, setIdea] = useState('');
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
 
-  const pricingTiers = [
-    {
-      name: "Starter",
-      price: "$0",
-      period: "forever",
-      description: "Ideal for solo strategy consultants.",
-      features: [
-        "1 Active Brand Workspace",
-        "5 CRM Clients Command",
-        "500 AI Generations / mo",
-        "Local MockDB Operations",
-        "Core Analytics Reports"
-      ],
-      cta: "Launch Console",
-      link: "/register?plan=starter",
-      accent: false
-    },
-    {
-      name: "Professional",
-      price: "$99",
-      period: "month",
-      description: "For growing boutique agencies.",
-      features: [
-        "10 Active Brand Workspaces",
-        "50 CRM Clients Command",
-        "5,000 AI Generations / mo",
-        "Supabase Secure RLS",
-        "CRM & Recovery Agents",
-        "Team Collaboration Hub"
-      ],
-      cta: "Deploy Workspace",
-      link: "/register?plan=professional",
-      accent: true
-    },
-    {
-      name: "Agency",
-      price: "$299",
-      period: "month",
-      description: "Unlimited scaling and programmatic memory.",
-      features: [
-        "Unlimited Brand Workspaces",
-        "Unlimited CRM Clients",
-        "Unlimited AI Generations",
-        "Developer Portal Access",
-        "White-label Custom Domain",
-        "Service Level Agreements"
-      ],
-      cta: "Scale Infrastructure",
-      link: "/register?plan=agency",
-      accent: false
-    }
-  ];
+  const startCreating = () => {
+    const text = idea.trim();
+    router.push(text ? `/story?idea=${encodeURIComponent(text)}` : '/story');
+  };
 
   return (
-    <div className="min-h-screen bg-background text-text-primary flex flex-col justify-between font-sans selection:bg-accent selection:text-white">
-      {/* 1. NAVIGATION HEADER */}
-      <header className="border-b border-border-custom bg-surface/50 backdrop-blur-sm sticky top-0 z-40">
+    <div className="min-h-screen bg-background text-text-primary flex flex-col font-sans selection:bg-accent selection:text-white">
+      {/* NAV */}
+      <header className="border-b border-border-custom bg-background/80 backdrop-blur-sm sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
+          <Link href="/" className="flex items-center gap-3">
             <div className="w-4 h-4 bg-accent" />
-            <span className="font-display text-lg font-bold tracking-wider text-text-primary uppercase">BRANDAVOX AI</span>
-          </div>
-          
+            <span className="font-display text-lg font-bold tracking-wider text-text-primary uppercase">
+              {PRODUCT.name}
+            </span>
+          </Link>
+
           <nav className="hidden md:flex items-center gap-8 text-xs font-mono uppercase tracking-wider text-text-muted">
-            <a href="#features" className="hover:text-text-primary transition-colors">Features</a>
-            <a href="#pricing" className="hover:text-text-primary transition-colors">Pricing</a>
-            <a href="#infrastructure" className="hover:text-text-primary transition-colors">Architecture</a>
+            <a href="#studios" className="hover:text-text-primary transition-colors">Studios</a>
+            <a href="#how-it-works" className="hover:text-text-primary transition-colors">How it works</a>
+            <a href="#templates" className="hover:text-text-primary transition-colors">Templates</a>
+            <Link href="/pricing" className="hover:text-text-primary transition-colors">Pricing</Link>
           </nav>
 
           <div className="flex items-center gap-3">
-            <Link 
-              href="/login" 
+            <Link
+              href="/login"
               className="text-xs font-mono uppercase tracking-wider text-text-primary hover:text-accent px-4 py-2 transition-colors"
             >
-              Sign In
+              Sign in
             </Link>
-            <Link 
-              href="/register" 
-              className="bg-accent hover:bg-accent-hover text-white text-xs font-mono uppercase tracking-wider px-4.5 py-2.5 rounded-badge transition-colors flex items-center gap-1.5"
+            <Link
+              href="/register"
+              className="bg-accent hover:bg-accent-hover text-white text-xs font-mono uppercase tracking-wider px-4 py-2.5 rounded-badge transition-colors flex items-center gap-1.5"
             >
-              <span>Get Started</span>
+              <span>Start creating</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
         </div>
       </header>
 
-      {/* 2. HERO SECTION */}
-      <section className="max-w-7xl mx-auto px-6 py-20 lg:py-32 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-        <div className="lg:col-span-7 space-y-8">
+      {/* HERO + PROMPT COMPOSER */}
+      <section className="max-w-7xl mx-auto px-6 pt-20 pb-16 lg:pt-28 w-full">
+        <div className="max-w-3xl mx-auto text-center space-y-6">
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-surface border border-border-custom rounded-badge text-[10px] font-mono text-accent uppercase tracking-widest">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Smart Creative Workspace</span>
+            <span>Story &amp; faceless video studio</span>
           </div>
 
-          <h1 className="font-display text-4xl md:text-5xl lg:text-6xl font-bold leading-none tracking-tight text-text-primary">
-            The All-in-One AI Studio & Marketing Hub.
+          <h1 className="font-display text-4xl md:text-6xl font-bold leading-[1.05] tracking-tight text-text-primary">
+            Turn an idea into a{' '}
+            <span className="bg-gradient-to-r from-[#2262FF] via-[#00B6FF] to-[#5EE3FF] bg-clip-text text-transparent">
+              finished story video
+            </span>
           </h1>
 
-          <p className="text-base md:text-lg text-text-muted max-w-xl leading-relaxed font-sans">
-            Brandavox AI brings together voice cloning, image creation, campaign scheduling, team chats, and script writing into a single, clean workspace designed for creators and marketers.
+          <p className="text-base md:text-lg text-text-muted leading-relaxed max-w-2xl mx-auto">
+            Describe the story. {PRODUCT.name} writes the script, builds the storyboard,
+            voices the narration and renders the complete video — no camera, no editing
+            timeline, no juggling five tools.
           </p>
-
-          <div className="flex flex-wrap gap-4 pt-2">
-            <Link 
-              href="/register" 
-              className="bg-accent hover:bg-accent-hover text-white font-mono text-xs uppercase tracking-wider px-6 py-3.5 rounded-badge transition-colors flex items-center gap-2"
-            >
-              <span>Create Account</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
-            <a 
-              href="#features" 
-              className="bg-surface hover:bg-surface/80 border border-border-custom text-text-primary font-mono text-xs uppercase tracking-wider px-6 py-3.5 rounded-badge transition-colors"
-            >
-              Explore Features
-            </a>
-          </div>
         </div>
 
-        {/* Simplified Modernist Visual Preview Dashboard */}
-        <div className="lg:col-span-5 bg-surface border border-border-custom rounded-card p-6 space-y-4 font-sans text-xs">
-          <div className="flex items-center justify-between border-b border-border-custom pb-3 text-text-muted uppercase tracking-wider text-[10px] font-mono">
-            <span className="flex items-center gap-1.5 font-bold">
-              <Activity className="w-3.5 h-3.5 text-accent" />
-              Campaign Performance
-            </span>
-            <span className="text-accent font-bold uppercase">Live Stats</span>
-          </div>
-
-          <div className="space-y-4 pt-2">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="p-3.5 bg-background border border-border-custom rounded-sm space-y-1">
-                <span className="text-[9px] text-text-muted uppercase font-mono block">Active Accounts</span>
-                <span className="text-lg font-bold text-text-primary">12 Brands</span>
-              </div>
-              <div className="p-3.5 bg-background border border-border-custom rounded-sm space-y-1">
-                <span className="text-[9px] text-text-muted uppercase font-mono block">Monthly Reach</span>
-                <span className="text-lg font-bold text-accent">1.2M</span>
-              </div>
-            </div>
-
-            <div className="p-3.5 bg-background border border-border-custom rounded-sm space-y-2">
-              <div className="flex justify-between text-[9px] font-mono text-text-muted uppercase">
-                <span>Task Completion Pacing</span>
-                <span className="font-bold text-text-primary">85%</span>
-              </div>
-              <div className="w-full h-1.5 bg-border-custom rounded-full overflow-hidden">
-                <div className="w-[85%] h-full bg-accent" />
-              </div>
-            </div>
-
-            <div className="p-3.5 bg-background border border-border-custom rounded-sm space-y-2">
-              <span className="text-[9px] text-text-muted uppercase font-mono block border-b border-border-custom/30 pb-1">Recent Activity</span>
-              <ul className="space-y-1.5 text-[10px] text-text-muted font-mono uppercase">
-                <li className="flex justify-between">
-                  <span>● Voice Clone synthesized</span>
-                  <span>Just now</span>
-                </li>
-                <li className="flex justify-between">
-                  <span>● Instagram Campaign live</span>
-                  <span>10m ago</span>
-                </li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. FEATURES SECTION */}
-      <section id="features" className="border-t border-border-custom bg-surface/20 py-24">
-        <div className="max-w-7xl mx-auto px-6 space-y-16">
-          <div className="max-w-xl space-y-3">
-            <span className="font-mono text-xs text-accent uppercase tracking-widest font-semibold block">INTEGRATED MODULES</span>
-            <h2 className="font-display text-3xl font-bold text-text-primary">
-              Consolidated Agency Operations
-            </h2>
-            <p className="text-xs md:text-sm text-text-muted leading-relaxed font-sans">
-              Replace fragmented tools with a unified suite tailored specifically for content strategy, customer relationships, and developer integrations.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {features.map((feat, idx) => (
-              <Link 
-                key={idx} 
-                href={feat.href}
-                className="group bg-surface border border-border-custom p-8 rounded-card space-y-4 hover:border-accent hover:shadow-lg transition-all duration-300 flex flex-col justify-between"
+        {/* Prompt composer */}
+        <div className="max-w-3xl mx-auto mt-10">
+          <div className="bg-surface border border-border-custom rounded-card p-4 md:p-5 space-y-4 focus-within:border-accent/60 transition-colors">
+            <textarea
+              value={idea}
+              onChange={(e) => setIdea(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) startCreating();
+              }}
+              rows={3}
+              placeholder="Describe the story you want to make…"
+              className="w-full bg-transparent resize-none outline-none text-sm md:text-base text-text-primary placeholder:text-text-muted leading-relaxed"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="text-[10px] font-mono uppercase tracking-wider text-text-muted flex items-center gap-1.5">
+                <Wand2 className="w-3.5 h-3.5 text-accent" />
+                Script · Storyboard · Voice · Render
+              </span>
+              <button
+                type="button"
+                onClick={startCreating}
+                className="bg-accent hover:bg-accent-hover text-white text-xs font-mono uppercase tracking-wider px-5 py-3 rounded-badge transition-colors flex items-center gap-2 cursor-pointer"
               >
-                <div className="space-y-4">
-                  <div className="w-10 h-10 rounded-badge bg-accent/5 border border-accent/10 flex items-center justify-center group-hover:bg-accent group-hover:border-accent transition-all duration-300">
-                    <div className="group-hover:text-white transition-colors">
-                      {feat.icon}
-                    </div>
-                  </div>
-                  <h3 className="font-display font-semibold text-sm text-text-primary uppercase tracking-wide flex items-center gap-1.5">
-                    {feat.title}
-                  </h3>
-                  <p className="text-xs text-text-muted leading-relaxed font-sans">
-                    {feat.description}
-                  </p>
-                </div>
-                <div className="pt-2 flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider text-text-muted group-hover:text-accent transition-colors">
-                  <span>Launch Module</span>
-                  <ArrowRight className="w-3 h-3 translate-x-0 group-hover:translate-x-1 transition-transform" />
-                </div>
-              </Link>
+                <span>Create</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Intent chips */}
+          <div className="flex flex-wrap justify-center gap-2 mt-5">
+            {IDEA_CHIPS.map((chip) => (
+              <button
+                key={chip.label}
+                type="button"
+                onClick={() => setIdea(chip.prompt)}
+                className="text-xs font-sans text-text-muted hover:text-text-primary bg-surface hover:border-accent/50 border border-border-custom px-3.5 py-2 rounded-full transition-colors cursor-pointer"
+              >
+                {chip.label}
+              </button>
             ))}
           </div>
         </div>
       </section>
 
-      {/* 4. PRICING SECTION */}
-      <section id="pricing" className="border-t border-border-custom py-24">
-        <div className="max-w-7xl mx-auto px-6 space-y-16">
+      {/* CAPABILITIES */}
+      <section className="border-t border-border-custom bg-surface/20 py-24">
+        <div className="max-w-7xl mx-auto px-6 space-y-20">
           <div className="max-w-xl space-y-3">
-            <span className="font-mono text-xs text-accent uppercase tracking-widest font-semibold block">TRANSPARENT PRICING</span>
+            <span className="font-mono text-xs text-accent uppercase tracking-widest font-semibold block">
+              What it does
+            </span>
             <h2 className="font-display text-3xl font-bold text-text-primary">
-              Operational Tiers Built for Scale
+              Every step of the story, in one place
             </h2>
-            <p className="text-xs md:text-sm text-text-muted leading-relaxed font-sans">
-              Choose the layout that matches your agency workload. Swap tiers or pause subscriptions at any interval.
+            <p className="text-sm text-text-muted leading-relaxed">
+              A story video is four jobs: the words, the pictures, the voice and the
+              finished file. {PRODUCT.name} does all four, in order, with you approving
+              each step.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {pricingTiers.map((tier, idx) => (
-              <div 
-                key={idx} 
-                className={`bg-surface border p-8 rounded-card flex flex-col justify-between space-y-6 ${
-                  tier.accent 
-                    ? 'border-accent ring-1 ring-accent/30' 
-                    : 'border-border-custom'
-                }`}
+          {CAPABILITIES.map((cap, idx) => {
+            const Icon = cap.icon;
+            const flip = idx % 2 === 1;
+            return (
+              <div
+                key={cap.title}
+                className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center"
               >
-                <div className="space-y-4">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <h3 className="font-display font-bold text-base text-text-primary">{tier.name}</h3>
-                      <p className="text-[11px] text-text-muted mt-1">{tier.description}</p>
-                    </div>
-                    {tier.accent && (
-                      <span className="font-mono text-[9px] bg-accent/15 border border-accent/20 px-2 py-0.5 rounded text-accent uppercase font-bold shrink-0">
-                        Popular
-                      </span>
-                    )}
+                <div className={`space-y-5 ${flip ? 'lg:order-2' : ''}`}>
+                  <div className="w-11 h-11 rounded-badge bg-accent/5 border border-accent/10 flex items-center justify-center">
+                    <Icon className="w-5 h-5 text-accent" />
                   </div>
-
-                  <div className="flex items-baseline gap-1 py-2 border-b border-border-custom/50">
-                    <span className="font-display text-4xl font-bold text-text-primary">{tier.price}</span>
-                    <span className="font-mono text-xs text-text-muted">/{tier.period}</span>
-                  </div>
-
-                  <ul className="space-y-3 pt-2">
-                    {tier.features.map((feat, i) => (
-                      <li key={i} className="flex items-center gap-2 text-xs font-sans text-text-primary">
-                        <Check className="w-3.5 h-3.5 text-accent shrink-0" />
-                        <span>{feat}</span>
+                  <h3 className="font-display text-2xl font-bold text-text-primary">{cap.title}</h3>
+                  <p className="text-sm text-text-muted leading-relaxed">{cap.body}</p>
+                  <ul className="space-y-2.5">
+                    {cap.points.map((point) => (
+                      <li key={point} className="flex items-start gap-2 text-sm text-text-primary">
+                        <Check className="w-4 h-4 text-accent shrink-0 mt-0.5" />
+                        <span>{point}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
+                <div className={`${flip ? 'lg:order-1' : ''}`}>
+                  <div className="bg-surface border border-border-custom rounded-card p-6 md:p-8 space-y-4">
+                    <div className="flex items-center justify-between border-b border-border-custom pb-3">
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-text-muted">
+                        Step {idx + 1} of the pipeline
+                      </span>
+                      <Icon className="w-4 h-4 text-accent" />
+                    </div>
+                    <div className="space-y-3">
+                      {cap.points.map((point, i) => (
+                        <div
+                          key={point}
+                          className="flex items-center gap-3 bg-background border border-border-custom rounded-badge px-4 py-3"
+                        >
+                          <span className="font-display font-bold text-accent text-sm">
+                            {String(i + 1).padStart(2, '0')}
+                          </span>
+                          <span className="text-xs text-text-primary">{point}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-[11px] text-text-muted leading-relaxed">
+                      You review and approve this stage before the next one begins.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
-                <Link 
-                  href={tier.link}
-                  className={`w-full font-mono text-xs uppercase tracking-wider py-3 rounded-badge font-semibold text-center transition-colors cursor-pointer ${
-                    tier.accent 
-                      ? 'bg-accent hover:bg-accent-hover text-white' 
-                      : 'bg-background hover:bg-surface border border-border-custom text-text-primary hover:border-accent/40'
-                  }`}
-                >
-                  {tier.cta}
-                </Link>
+      {/* TEMPLATES */}
+      <section id="templates" className="border-t border-border-custom py-24">
+        <div className="max-w-7xl mx-auto px-6 space-y-14">
+          <div className="max-w-xl space-y-3">
+            <span className="font-mono text-xs text-accent uppercase tracking-widest font-semibold block">
+              Templates
+            </span>
+            <h2 className="font-display text-3xl font-bold text-text-primary">
+              Start from a format that already works
+            </h2>
+            <p className="text-sm text-text-muted leading-relaxed">
+              Pick a template and {PRODUCT.name} loads its structure — the opening, the
+              pacing, the way the story lands. Change the story; keep the shape.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {TEMPLATES.map((template) => (
+              <div
+                key={template.slug}
+                className="group bg-surface border border-border-custom rounded-card overflow-hidden flex flex-col hover:border-accent/50 transition-colors"
+              >
+                <div className={`h-28 bg-gradient-to-br ${template.gradient} relative`}>
+                  <span className="absolute bottom-3 left-4 text-[10px] font-mono uppercase tracking-wider text-white/90 bg-black/30 px-2 py-1 rounded-badge">
+                    {template.format}
+                  </span>
+                </div>
+                <div className="p-6 space-y-3 flex flex-col flex-1">
+                  <h3 className="font-display font-semibold text-base text-text-primary">
+                    {template.name}
+                  </h3>
+                  <p className="text-xs text-text-muted leading-relaxed flex-1">
+                    {template.description}
+                  </p>
+                  <Link
+                    href={`/story?template=${template.slug}`}
+                    className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-accent hover:text-text-primary transition-colors pt-1"
+                  >
+                    <span>Recreate</span>
+                    <ArrowRight className="w-3.5 h-3.5 translate-x-0 group-hover:translate-x-0.5 transition-transform" />
+                  </Link>
+                </div>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* 5. ARCHITECTURE FOOTER SECTION */}
-      <footer className="border-t border-border-custom bg-surface py-16 text-xs text-text-muted">
-        <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-4 gap-12 pb-12 border-b border-border-custom/50 text-center">
-          {/* Col 1: Brand Info */}
-          <div className="space-y-4 flex flex-col items-center text-center">
+      {/* STUDIOS */}
+      <section id="studios" className="border-t border-border-custom bg-surface/20 py-24">
+        <div className="max-w-7xl mx-auto px-6 space-y-14">
+          <div className="max-w-xl space-y-3">
+            <span className="font-mono text-xs text-accent uppercase tracking-widest font-semibold block">
+              The studios
+            </span>
+            <h2 className="font-display text-3xl font-bold text-text-primary">
+              One workspace, every tool included
+            </h2>
+            <p className="text-sm text-text-muted leading-relaxed">
+              The story pipeline uses the studios together. Each one also works on its
+              own, whenever you need just that job done.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {STUDIOS.map((studio) => {
+              const Icon = studio.icon;
+              return (
+                <Link
+                  key={studio.href}
+                  href={studio.href}
+                  className="group bg-surface border border-border-custom p-6 rounded-card space-y-4 hover:border-accent/50 transition-colors flex flex-col"
+                >
+                  <div className="w-10 h-10 rounded-badge bg-accent/5 border border-accent/10 flex items-center justify-center">
+                    <Icon className="w-5 h-5 text-accent" />
+                  </div>
+                  <div className="space-y-1.5 flex-1">
+                    <h3 className="font-display font-semibold text-sm text-text-primary">
+                      {studio.name}
+                    </h3>
+                    <p className="text-xs text-text-muted leading-relaxed">{studio.description}</p>
+                  </div>
+                  <span className="flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider text-text-muted group-hover:text-accent transition-colors">
+                    Open studio
+                    <ArrowRight className="w-3 h-3" />
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* HOW IT WORKS */}
+      <section id="how-it-works" className="border-t border-border-custom py-24">
+        <div className="max-w-7xl mx-auto px-6 space-y-14">
+          <div className="max-w-xl space-y-3">
+            <span className="font-mono text-xs text-accent uppercase tracking-widest font-semibold block">
+              How it works
+            </span>
+            <h2 className="font-display text-3xl font-bold text-text-primary">
+              Idea in. Finished video out.
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {STEPS.map((step, idx) => (
+              <div key={step.title} className="bg-surface border border-border-custom rounded-card p-6 space-y-4">
+                <span className="font-display text-4xl font-bold text-accent/80">
+                  {String(idx + 1).padStart(2, '0')}
+                </span>
+                <h3 className="font-display font-semibold text-base text-text-primary">{step.title}</h3>
+                <p className="text-xs text-text-muted leading-relaxed">{step.body}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="bg-surface border border-border-custom rounded-card p-8 md:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+            <div className="space-y-2">
+              <h3 className="font-display text-2xl font-bold text-text-primary">
+                Your first story is one sentence away
+              </h3>
+              <p className="text-sm text-text-muted leading-relaxed max-w-lg">
+                Create a free account, describe an idea, and see the script and storyboard
+                take shape before you spend anything on renders.
+              </p>
+            </div>
+            <Link
+              href="/register"
+              className="bg-accent hover:bg-accent-hover text-white text-xs font-mono uppercase tracking-wider px-6 py-3.5 rounded-badge transition-colors flex items-center gap-2 shrink-0"
+            >
+              <span>Start creating</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section className="border-t border-border-custom bg-surface/20 py-24">
+        <div className="max-w-3xl mx-auto px-6 space-y-10">
+          <div className="space-y-3 text-center">
+            <span className="font-mono text-xs text-accent uppercase tracking-widest font-semibold block">
+              Questions
+            </span>
+            <h2 className="font-display text-3xl font-bold text-text-primary">
+              Before you start
+            </h2>
+          </div>
+
+          <div className="space-y-3">
+            {FAQS.map((faq, idx) => {
+              const open = openFaq === idx;
+              return (
+                <div key={faq.q} className="bg-surface border border-border-custom rounded-card overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaq(open ? null : idx)}
+                    aria-expanded={open}
+                    className="w-full flex items-center justify-between gap-4 px-6 py-4 text-left cursor-pointer"
+                  >
+                    <span className="font-display font-semibold text-sm text-text-primary">{faq.q}</span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-accent shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+                  {open && (
+                    <div className="px-6 pb-5">
+                      <p className="text-sm text-text-muted leading-relaxed">{faq.a}</p>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* FOOTER */}
+      <footer className="border-t border-border-custom bg-surface py-16 text-xs text-text-muted mt-auto">
+        <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-4 gap-12 pb-10">
+          <div className="space-y-4">
             <div className="flex items-center gap-2">
               <div className="w-3.5 h-3.5 bg-accent" />
-              <span className="font-display text-sm font-bold tracking-wider text-text-primary uppercase">BRANDAVOX AI</span>
+              <span className="font-display text-sm font-bold tracking-wider text-text-primary uppercase">
+                {PRODUCT.name}
+              </span>
             </div>
-            <p className="leading-relaxed font-sans max-w-xs">
-              All-in-one studio workspace designed for brands, designers, creators and marketers.
+            <p className="leading-relaxed max-w-xs">
+              {PRODUCT.tagline}
             </p>
-            <div className="font-mono text-[10px] text-text-muted">
-              © {new Date().getFullYear()} BRANDAVOX CORPORATIONS. ALL RIGHTS RESERVED.
-            </div>
+            <p className="font-mono text-[10px] uppercase tracking-wider">{PRODUCT.parent}</p>
           </div>
 
-          {/* Col 2: Navigation Links */}
-          <div className="space-y-3 font-mono flex flex-col items-center text-center">
-            <span className="text-[10px] text-text-primary uppercase tracking-widest font-bold block">Console</span>
+          <div className="space-y-3 font-mono">
+            <span className="text-[10px] text-text-primary uppercase tracking-widest font-bold block">Product</span>
             <ul className="space-y-2">
-              <li><Link href="/overview" className="hover:text-text-primary transition-colors">Overview</Link></li>
-              <li><Link href="/brands" className="hover:text-text-primary transition-colors">Portfolio</Link></li>
-              <li><Link href="/calendar" className="hover:text-text-primary transition-colors">Scheduler</Link></li>
-              <li><Link href="/creative" className="hover:text-text-primary transition-colors">AI Studio</Link></li>
+              <li><a href="#templates" className="hover:text-text-primary transition-colors">Templates</a></li>
+              <li><a href="#how-it-works" className="hover:text-text-primary transition-colors">How it works</a></li>
+              <li><Link href="/pricing" className="hover:text-text-primary transition-colors">Pricing</Link></li>
+              <li><Link href="/register" className="hover:text-text-primary transition-colors">Start creating</Link></li>
             </ul>
           </div>
 
-          {/* Col 3: Legal Pages */}
-          <div className="space-y-3 font-mono flex flex-col items-center text-center">
-            <span className="text-[10px] text-text-primary uppercase tracking-widest font-bold block">Legal Registry</span>
+          <div className="space-y-3 font-mono">
+            <span className="text-[10px] text-text-primary uppercase tracking-widest font-bold block">Studios</span>
             <ul className="space-y-2">
-              <li><Link href="/terms" className="hover:text-text-primary transition-colors">Terms of Use</Link></li>
-              <li><Link href="/privacy" className="hover:text-text-primary transition-colors">Privacy Policy</Link></li>
-              <li><Link href="/about" className="hover:text-text-primary transition-colors">About Us</Link></li>
-              <li><Link href="/return-policy" className="hover:text-text-primary transition-colors">Return Policy</Link></li>
+              {STUDIOS.slice(0, 5).map((studio) => (
+                <li key={studio.href}>
+                  <Link href={studio.href} className="hover:text-text-primary transition-colors">
+                    {studio.name}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
 
-          {/* Col 4: Corporate Coordinates */}
-          <div className="space-y-3 font-mono leading-relaxed flex flex-col items-center text-center">
-            <span className="text-[10px] text-text-primary uppercase tracking-widest font-bold block">Corporate HQ</span>
-            <p className="font-sans">
-              Brandavox Corporations<br />
-              Aba, Abia State, Nigeria<br />
-              <span className="font-mono text-[10px] text-text-muted">compliance@brandavox.ai</span>
-            </p>
+          <div className="space-y-3 font-mono">
+            <span className="text-[10px] text-text-primary uppercase tracking-widest font-bold block">Company</span>
+            <ul className="space-y-2">
+              <li><Link href="/about" className="hover:text-text-primary transition-colors">About</Link></li>
+              <li><Link href="/privacy" className="hover:text-text-primary transition-colors">Privacy</Link></li>
+              <li><Link href="/terms" className="hover:text-text-primary transition-colors">Terms</Link></li>
+            </ul>
           </div>
         </div>
 
-        {/* Bottom Credits bar */}
-        <div className="max-w-7xl mx-auto px-6 pt-8 flex flex-col sm:flex-row justify-between items-center gap-4 text-[10px] font-mono uppercase tracking-wider">
-          <div className="flex gap-4">
-            <span>Tenant Directory: Isolated</span>
-            <span>Security Layer: RLS Enforced</span>
-            <span>Created by Brandavox Corporations</span>
-          </div>
-          <div className="flex items-center gap-1 text-text-muted">
-            <span>Swiss Modernist design system verified</span>
-            <Check className="w-3.5 h-3.5 text-accent" />
-          </div>
+        <div className="max-w-7xl mx-auto px-6 pt-8 border-t border-border-custom/50 flex flex-col sm:flex-row justify-between items-center gap-3 text-[10px] font-mono uppercase tracking-wider">
+          <span>© 2026 {PRODUCT.parentName}. All rights reserved.</span>
+          <span>{PRODUCT.parent}</span>
         </div>
       </footer>
     </div>

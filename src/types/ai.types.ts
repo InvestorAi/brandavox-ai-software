@@ -1,7 +1,7 @@
 // Brandavox AI Types Specification
 // Location: src/types/ai.types.ts
 
-export type AgentType = 'brand' | 'copy' | 'content' | 'video' | 'crm' | 'recovery';
+export type AgentType = 'brand' | 'copy' | 'content' | 'video' | 'crm' | 'recovery' | 'story';
 
 export interface AgentResponse<T> {
   success: boolean;
@@ -106,6 +106,26 @@ export interface VideoAgentOutput {
   music: string;
   editingDirections: string;
   cta: string;
+}
+
+// 7. Story Architect Agent Schema (Striloop story pipeline)
+export interface StoryAgentOutput {
+  title: string;
+  hook: string;
+  logline: string;
+  scenes: {
+    sceneNumber: number;
+    act: 1 | 2 | 3;
+    visual: string;
+    imagePrompt: string;
+    voiceover: string;
+    caption: string;
+    duration: number;
+    motion: 'zoom-in' | 'zoom-out' | 'pan-left' | 'pan-right' | 'static';
+  }[];
+  music: string;
+  cta: string;
+  editingDirections: string;
 }
 
 // 5. CRM Agent Schema

@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import { PRODUCT } from '@/lib/brand';
 
 export const metadata: Metadata = {
-  title: 'Brandavox AI — All-in-one Creative & Marketing OS',
-  description: 'Clean and simple workspace for social media managers, digital marketers, brand creators, and advertising teams.',
+  title: `${PRODUCT.name} — AI Story & Faceless Video Studio`,
+  description: PRODUCT.shortDescription,
 };
 
 export default function RootLayout({

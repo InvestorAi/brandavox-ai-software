@@ -129,17 +129,17 @@ export default function LoginPage() {
         {/* Top Header */}
         <div className="relative flex items-center gap-3">
           <div className="w-4 h-4 bg-accent" />
-          <span className="font-display text-xl font-bold tracking-wider text-text-primary">BRANDAVOX</span>
+          <span className="font-display text-xl font-bold tracking-wider text-text-primary">STRILOOP</span>
         </div>
 
         {/* Brand Core Message */}
         <div className="relative max-w-xl my-auto">
           <div className="w-12 h-1 bg-accent mb-8" />
           <h1 className="font-display text-5xl font-bold leading-tight tracking-tight text-text-primary mb-6">
-            The Operating System for Modern Agencies.
+            The Studio Where Stories Become Films.
           </h1>
           <p className="text-lg text-text-muted leading-relaxed font-sans">
-            Brandavox unites brand intelligence, AI creative studio execution, client management, and campaign operations. Accumulate campaign memory, generate strategy-backed assets, and run your entire agency from a single, unified brain.
+            Striloop takes a story from a single idea to a finished video — script, storyboard, voice and render — in one workspace built for storytellers and faceless channels.
           </p>
         </div>
 
@@ -155,14 +155,14 @@ export default function LoginPage() {
         {/* Mobile Header (Visible only on small screens) */}
         <div className="lg:hidden flex items-center gap-3 mb-12">
           <div className="w-3 h-3 bg-accent" />
-          <span className="font-display text-lg font-bold tracking-wider text-text-primary">BRANDAVOX</span>
+          <span className="font-display text-lg font-bold tracking-wider text-text-primary">STRILOOP</span>
         </div>
 
         <div className="w-full max-w-md mx-auto">
           {/* Section title */}
           <div className="mb-10">
-            <h2 className="font-display text-3xl font-semibold text-text-primary mb-2">Command Center</h2>
-            <p className="text-text-muted font-sans text-sm">Sign in to your agency workspace.</p>
+            <h2 className="font-display text-3xl font-semibold text-text-primary mb-2">Your Studio</h2>
+            <p className="text-text-muted font-sans text-sm">Sign in to your story workspace.</p>
           </div>
 
           {/* Form container */}
@@ -241,7 +241,7 @@ export default function LoginPage() {
               {loading ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Entering Command Center...</span>
+                  <span>Entering your studio...</span>
                 </>
               ) : (
                 <>
@@ -281,7 +281,7 @@ export default function LoginPage() {
 
           {/* Switch to Register */}
           <p className="text-center text-sm text-text-muted mt-10 font-sans">
-            New to Brandavox?{' '}
+            New to Striloop?{' '}
             <Link href="/register" className="text-accent hover:text-accent-hover font-semibold hover:underline">
               Create workspace
             </Link>
