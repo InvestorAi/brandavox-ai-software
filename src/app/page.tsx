@@ -1,4 +1,4 @@
-// Striloop — public landing page
+// Zreela — public landing page
 // Location: src/app/page.tsx
 //
 // Structure modelled on a story-video studio homepage: prompt-first hero,

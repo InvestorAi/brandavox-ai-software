@@ -1,4 +1,4 @@
-// Striloop API — Story projects: list & create (Story Architect generation)
+// Zreela API — Story projects: list & create (Story Architect generation)
 // Location: src/app/api/story/route.ts
 
 import { NextRequest, NextResponse } from 'next/server';

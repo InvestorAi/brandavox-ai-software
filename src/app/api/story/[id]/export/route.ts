@@ -1,4 +1,4 @@
-// Striloop API — Export downloads: rendered MP4, render-ready package, SRT
+// Zreela API — Export downloads: rendered MP4, render-ready package, SRT
 // Location: src/app/api/story/[id]/export/route.ts
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -51,7 +51,7 @@ export async function GET(
   // renderer) needs to finish the film — plan, captions, publish pack.
   const plan = buildRenderPlan(story);
   const pkg = {
-    product: 'Striloop — A Brandavox Ltd product',
+    product: 'Zreela — A Brandavox Ltd product',
     exportedAt: new Date().toISOString(),
     story: {
       title: story.title,

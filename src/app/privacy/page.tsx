@@ -8,7 +8,7 @@ import Link from 'next/link';
 export const metadata: Metadata = {
   title: 'Privacy Policy',
   description:
-    'How Striloop and Brandavox Ltd collect, use and protect your information when you use the story and faceless video creation studio.',
+    'How Zreela and Brandavox Ltd collect, use and protect your information when you use the story and faceless video creation studio.',
   alternates: { canonical: '/privacy' },
 };
 import { ArrowLeft, Check, Lock, Shield } from 'lucide-react';

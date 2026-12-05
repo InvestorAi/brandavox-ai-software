@@ -108,7 +108,7 @@ export interface VideoAgentOutput {
   cta: string;
 }
 
-// 7. Story Architect Agent Schema (Striloop story pipeline)
+// 7. Story Architect Agent Schema (Zreela story pipeline)
 export interface StoryAgentOutput {
   title: string;
   hook: string;

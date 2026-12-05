@@ -1,4 +1,4 @@
--- Striloop — Story Studio tables
+-- Zreela — Story Studio tables
 -- Migration: 20261204000000_story_studio.sql
 --
 -- STATUS: prepared for the owner to run when the product is provisioned

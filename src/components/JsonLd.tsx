@@ -30,7 +30,7 @@ export default function JsonLd() {
         '@id': `${SITE_URL}/#publisher`,
         name: PRODUCT.parentName,
         description:
-          'Brandavox Ltd builds software products, including Striloop, a creation studio for story and faceless videos.',
+          'Brandavox Ltd builds software products, including Zreela, a creation studio for story and faceless videos.',
       },
     ],
   };

@@ -8,7 +8,7 @@ import Link from 'next/link';
 export const metadata: Metadata = {
   title: 'Terms of Use',
   description:
-    'The terms that govern use of Striloop, the Brandavox Ltd creation studio for story and faceless videos.',
+    'The terms that govern use of Zreela, the Brandavox Ltd creation studio for story and faceless videos.',
   alternates: { canonical: '/terms' },
 };
 import { ArrowLeft, Check, Lock, Shield } from 'lucide-react';

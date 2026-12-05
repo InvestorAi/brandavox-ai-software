@@ -1,6 +1,6 @@
 'use client';
 
-// Striloop Dashboard — replaces the base's agency-operations overview.
+// Zreela Dashboard — replaces the base's agency-operations overview.
 // Everything shown here is the user's own data: their stories (from the
 // story store), their credit balance (local ledger) and studio shortcuts.
 // No invented metrics.

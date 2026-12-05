@@ -1,4 +1,4 @@
-// Striloop — public pricing page
+// Zreela — public pricing page
 // Location: src/app/pricing/page.tsx
 //
 // Renders PLANS from src/config/pricing.ts — the single source of plan
@@ -11,12 +11,12 @@ import Link from 'next/link';
 export const metadata: Metadata = {
   title: 'Pricing — Pay for What You Create',
   description:
-    'Striloop plans are set by how much you create: text credits for scripts and translation, image credits for storyboard pictures, and render credits for finished story videos. Every plan includes the full workspace.',
+    'Zreela plans are set by how much you create: text credits for scripts and translation, image credits for storyboard pictures, and render credits for finished story videos. Every plan includes the full workspace.',
   alternates: { canonical: '/pricing' },
   openGraph: {
-    title: 'Striloop Pricing — Pay for What You Create',
+    title: 'Zreela Pricing — Pay for What You Create',
     description:
-      'Striloop plans are set by how much you create: text credits for scripts and translation, image credits for storyboard pictures, and render credits for finished story videos.',
+      'Zreela plans are set by how much you create: text credits for scripts and translation, image credits for storyboard pictures, and render credits for finished story videos.',
     url: '/pricing',
   },
 };

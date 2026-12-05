@@ -13,7 +13,7 @@
 
 import { CREDIT_COSTS, PLANS, getPlan, type CreditPools, type PlanId, type PlanTier } from '@/config/pricing';
 
-const STORAGE_KEY = 'striloop.credits.v1';
+const STORAGE_KEY = 'zreela.credits.v1';
 
 /** Local sandbox default so the owner can test the full pipeline end to end. */
 export const DEFAULT_PLAN: PlanId = 'creator';

@@ -43,7 +43,7 @@ interface NavSection {
   items: NavItem[];
 }
 
-// Striloop navigation — focused for storytellers (PRD §7).
+// Zreela navigation — focused for storytellers (PRD §7).
 // Modules that do not serve story production (finance, brands/clients CRM,
 // campaigns, ads, email, automations, listening, assistant, chat, creative,
 // identity, landing builder, stock/assets vaults) are PARKED: their code and

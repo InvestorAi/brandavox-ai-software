@@ -129,7 +129,7 @@ export default function LoginPage() {
         {/* Top Header */}
         <div className="relative flex items-center gap-3">
           <div className="w-4 h-4 bg-accent" />
-          <span className="font-display text-xl font-bold tracking-wider text-text-primary">STRILOOP</span>
+          <span className="font-display text-xl font-bold tracking-wider text-text-primary">ZREELA</span>
         </div>
 
         {/* Brand Core Message */}
@@ -139,7 +139,7 @@ export default function LoginPage() {
             The Studio Where Stories Become Films.
           </h1>
           <p className="text-lg text-text-muted leading-relaxed font-sans">
-            Striloop takes a story from a single idea to a finished video — script, storyboard, voice and render — in one workspace built for storytellers and faceless channels.
+            Zreela takes a story from a single idea to a finished video — script, storyboard, voice and render — in one workspace built for storytellers and faceless channels.
           </p>
         </div>
 
@@ -155,7 +155,7 @@ export default function LoginPage() {
         {/* Mobile Header (Visible only on small screens) */}
         <div className="lg:hidden flex items-center gap-3 mb-12">
           <div className="w-3 h-3 bg-accent" />
-          <span className="font-display text-lg font-bold tracking-wider text-text-primary">STRILOOP</span>
+          <span className="font-display text-lg font-bold tracking-wider text-text-primary">ZREELA</span>
         </div>
 
         <div className="w-full max-w-md mx-auto">
@@ -281,7 +281,7 @@ export default function LoginPage() {
 
           {/* Switch to Register */}
           <p className="text-center text-sm text-text-muted mt-10 font-sans">
-            New to Striloop?{' '}
+            New to Zreela?{' '}
             <Link href="/register" className="text-accent hover:text-accent-hover font-semibold hover:underline">
               Create workspace
             </Link>

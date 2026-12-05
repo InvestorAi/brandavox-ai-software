@@ -1,4 +1,4 @@
-// Striloop API — Story project: read & update
+// Zreela API — Story project: read & update
 // Location: src/app/api/story/[id]/route.ts
 
 import { NextRequest, NextResponse } from 'next/server';

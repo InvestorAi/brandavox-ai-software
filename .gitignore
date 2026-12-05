@@ -52,6 +52,6 @@ next-env.d.ts
 
 
 
-# Striloop story studio runtime data
+# Zreela story studio runtime data
 /renders/
 src/lib/story/storyDb.json

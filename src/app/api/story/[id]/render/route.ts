@@ -1,4 +1,4 @@
-// Striloop API — Render: assemble the finished MP4 (image-motion pipeline)
+// Zreela API — Render: assemble the finished MP4 (image-motion pipeline)
 // Location: src/app/api/story/[id]/render/route.ts
 
 import { NextRequest, NextResponse } from 'next/server';

@@ -1,4 +1,4 @@
-// Striloop API — Storyboard: assign a visual to every scene
+// Zreela API — Storyboard: assign a visual to every scene
 // Location: src/app/api/story/[id]/storyboard/route.ts
 
 import { NextRequest, NextResponse } from 'next/server';

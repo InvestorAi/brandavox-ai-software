@@ -1,6 +1,6 @@
-# Striloop
+# Zreela
 
-> Striloop is an AI creation studio from Brandavox Ltd for storytellers, faceless channel operators, YouTubers and media teams. You describe an idea, and Striloop helps you plan the story, write the script, create storyboard images, add motion and a voiceover, assemble the timeline and export a finished video — in one workspace, without a camera.
+> Zreela is an AI creation studio from Brandavox Ltd for storytellers, faceless channel operators, YouTubers and media teams. You describe an idea, and Zreela helps you plan the story, write the script, create storyboard images, add motion and a voiceover, assemble the timeline and export a finished video — in one workspace, without a camera.
 
 ## What it does
 
@@ -41,4 +41,4 @@ Plans are set by how much you create. Every plan includes the full workspace. Th
 
 ## Publisher
 
-Striloop is a product of Brandavox Ltd.
+Zreela is a product of Brandavox Ltd.
