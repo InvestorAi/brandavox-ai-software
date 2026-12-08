@@ -120,7 +120,7 @@ export function Sidebar({ className, onItemClick }: SidebarProps) {
       {/* Top Brand Logo & Collapse Header */}
       <div className={cn("p-6 border-b border-border-custom flex items-center justify-between gap-2", isCollapsed ? "justify-center" : "")}>
         <div className="flex items-center gap-3 overflow-hidden">
-          <div className="w-3.5 h-3.5 bg-accent shrink-0 animate-pulse" />
+          <img src="/brand/zreela-icon.png" alt="Zreela" className="w-8 h-8 rounded-md shrink-0" />
           {!isCollapsed && (
             <span className="font-display text-xs font-bold tracking-wider text-text-primary uppercase truncate font-mono">
               {PRODUCT.nameUpper}

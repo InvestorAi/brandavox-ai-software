@@ -211,8 +211,7 @@ export default function RegisterPage() {
     <div className="min-h-screen bg-background text-text-primary flex flex-col justify-between p-6 md:p-12">
       {/* Header */}
       <header className="max-w-7xl mx-auto w-full flex items-center gap-3 mb-8">
-        <div className="w-4 h-4 bg-accent" />
-        <span className="font-display text-xl font-bold tracking-wider text-text-primary">ZREELA</span>
+        <img src="/brand/zreela-lockup.png" alt="Zreela — Write. Create. Post." className="h-14 w-auto" />
       </header>
 
       {/* Main content container */}

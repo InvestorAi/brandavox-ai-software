@@ -13,7 +13,7 @@ export const PRODUCT = {
   name: 'Zreela',
   nameUpper: 'ZREELA',
   provisional: false,
-  tagline: 'Stories that hold attention, built end to end.',
+  tagline: 'Write. Create. Post.',
   shortDescription:
     'An all-in-one creation studio for storytellers, faceless channel operators and media teams — from idea to script, storyboard, voice and finished video in one workspace.',
   parent: 'A Brandavox Ltd product',

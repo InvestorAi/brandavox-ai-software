@@ -52,10 +52,7 @@ export default function PricingPage() {
           </Link>
 
           <div className="flex items-center gap-2">
-            <div className="w-3.5 h-3.5 bg-accent" />
-            <span className="font-display text-sm font-bold tracking-wider text-text-primary uppercase">
-              {PRODUCT.name}
-            </span>
+            <img src="/brand/zreela-lockup-plain.png" alt="Zreela" className="h-8 w-auto" />
           </div>
 
           <Link

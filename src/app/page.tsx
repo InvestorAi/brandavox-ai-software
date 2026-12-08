@@ -195,10 +195,7 @@ export default function LandingPage() {
       <header className="border-b border-border-custom bg-background/80 backdrop-blur-sm sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-3">
-            <div className="w-4 h-4 bg-accent" />
-            <span className="font-display text-lg font-bold tracking-wider text-text-primary uppercase">
-              {PRODUCT.name}
-            </span>
+            <img src="/brand/zreela-lockup-plain.png" alt="Zreela" className="h-10 w-auto" />
           </Link>
 
           <nav className="hidden md:flex items-center gap-8 text-xs font-mono uppercase tracking-wider text-text-muted">
@@ -548,10 +545,7 @@ export default function LandingPage() {
         <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-4 gap-12 pb-10">
           <div className="space-y-4">
             <div className="flex items-center gap-2">
-              <div className="w-3.5 h-3.5 bg-accent" />
-              <span className="font-display text-sm font-bold tracking-wider text-text-primary uppercase">
-                {PRODUCT.name}
-              </span>
+              <img src="/brand/zreela-lockup-plain.png" alt="Zreela" className="h-8 w-auto" />
             </div>
             <p className="leading-relaxed max-w-xs">
               {PRODUCT.tagline}
