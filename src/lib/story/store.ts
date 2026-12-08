@@ -1,18 +1,116 @@
 // Story project persistence
 // Location: src/lib/story/store.ts
 //
-// Phase 1 storage, stated plainly: story projects persist to a JSON file
-// store (storyDb.json beside this module), following the same pattern the
-// base uses for its local mode (src/lib/utils/mockDb.ts). A Supabase
-// migration for a `story_projects` table ships with this phase
-// (supabase/migrations/20261204000000_story_studio.sql) — before any
-// multi-user deployment, run that migration and swap this module's
-// backend; every caller goes through these functions, so the swap is
-// contained to this one file.
+// Two backends, chosen by configuration — never mixed:
+//
+// 1. Supabase (when the account backend is configured): projects live in
+//    the `story_projects` table (migrations 20261204000000_story_studio
+//    + 20261208000000_story_projects_rls). Every query is scoped to the
+//    caller's organisation id, and row-level security enforces the same
+//    scoping at the database. This is the only production backend.
+//
+// 2. Local JSON file (storyDb.json beside this module): LOCAL
+//    DEVELOPMENT ONLY. It exists so the studio can be developed and
+//    demoed on a laptop with no backend. The story routes refuse to
+//    serve it in production (see src/lib/story/access.ts).
 
 import fs from 'fs';
 import path from 'path';
+import { randomUUID } from 'crypto';
+import { createClient } from '@/lib/supabase/server';
+import { isSupabaseConfigured } from '@/lib/supabase/config';
 import type { StoryProject } from './types';
+
+/** Local mode organisation, matching the base's mock organisation id. */
+export const LOCAL_ORG_ID = 'mock-org-123';
+
+// ---------------------------------------------------------------------
+// Supabase backend
+// ---------------------------------------------------------------------
+
+interface StoryProjectRow {
+  id: string;
+  organization_id: string;
+  title: string;
+  status: string;
+  platform: string;
+  aspect_ratio: string;
+  data: StoryProject;
+  created_at: string;
+  updated_at: string;
+}
+
+function rowToProject(row: StoryProjectRow): StoryProject {
+  // The jsonb payload is the source of truth for the full project; the
+  // promoted columns win for identity fields so the two can never drift.
+  return {
+    ...row.data,
+    id: row.id,
+    organization_id: row.organization_id,
+    title: row.title,
+    status: row.status as StoryProject['status'],
+    platform: row.platform as StoryProject['platform'],
+    aspectRatio: row.aspect_ratio as StoryProject['aspectRatio'],
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
+
+async function listStoriesSupabase(organizationId: string): Promise<StoryProject[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('story_projects')
+    .select('*')
+    .eq('organization_id', organizationId)
+    .order('updated_at', { ascending: false });
+  if (error) throw new Error('Could not list story projects');
+  return (data as StoryProjectRow[]).map(rowToProject);
+}
+
+async function getStorySupabase(id: string, organizationId: string): Promise<StoryProject | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('story_projects')
+    .select('*')
+    .eq('id', id)
+    .eq('organization_id', organizationId)
+    .maybeSingle();
+  if (error) throw new Error('Could not load the story project');
+  return data ? rowToProject(data as StoryProjectRow) : null;
+}
+
+async function saveStorySupabase(story: StoryProject): Promise<StoryProject> {
+  const supabase = await createClient();
+  const stamped: StoryProject = { ...story, updated_at: new Date().toISOString() };
+  const row = {
+    id: stamped.id,
+    organization_id: stamped.organization_id,
+    title: stamped.title,
+    status: stamped.status,
+    platform: stamped.platform,
+    aspect_ratio: stamped.aspectRatio,
+    data: stamped,
+    updated_at: stamped.updated_at,
+  };
+
+  const existing = await getStorySupabase(stamped.id, stamped.organization_id);
+  if (existing) {
+    const { error } = await supabase
+      .from('story_projects')
+      .update(row)
+      .eq('id', stamped.id)
+      .eq('organization_id', stamped.organization_id);
+    if (error) throw new Error('Could not save the story project');
+  } else {
+    const { error } = await supabase.from('story_projects').insert(row);
+    if (error) throw new Error('Could not save the story project');
+  }
+  return stamped;
+}
+
+// ---------------------------------------------------------------------
+// Local development file backend
+// ---------------------------------------------------------------------
 
 const DB_PATH = path.join(process.cwd(), 'src/lib/story/storyDb.json');
 
@@ -22,7 +120,7 @@ interface StoryDbPayload {
 
 const emptyDb = (): StoryDbPayload => ({ stories: [] });
 
-export function readStoryDb(): StoryDbPayload {
+function readStoryDb(): StoryDbPayload {
   try {
     if (!fs.existsSync(DB_PATH)) {
       fs.writeFileSync(DB_PATH, JSON.stringify(emptyDb(), null, 2), 'utf-8');
@@ -37,7 +135,7 @@ export function readStoryDb(): StoryDbPayload {
   }
 }
 
-export function writeStoryDb(data: StoryDbPayload): void {
+function writeStoryDb(data: StoryDbPayload): void {
   try {
     fs.writeFileSync(DB_PATH, JSON.stringify(data, null, 2), 'utf-8');
   } catch (err) {
@@ -45,29 +143,52 @@ export function writeStoryDb(data: StoryDbPayload): void {
   }
 }
 
-export function listStories(organizationId: string): StoryProject[] {
+// ---------------------------------------------------------------------
+// Public store API (all callers go through here)
+// ---------------------------------------------------------------------
+
+export async function listStories(organizationId: string): Promise<StoryProject[]> {
+  if (isSupabaseConfigured()) {
+    return listStoriesSupabase(organizationId);
+  }
   return readStoryDb()
     .stories.filter((s) => s.organization_id === organizationId)
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
 }
 
-export function getStory(id: string): StoryProject | null {
-  return readStoryDb().stories.find((s) => s.id === id) ?? null;
+export async function getStory(id: string, organizationId: string): Promise<StoryProject | null> {
+  if (isSupabaseConfigured()) {
+    return getStorySupabase(id, organizationId);
+  }
+  const story = readStoryDb().stories.find((s) => s.id === id);
+  // Ownership applies to the local store too: a story is only visible
+  // to the organisation that owns it.
+  if (!story || story.organization_id !== organizationId) return null;
+  return story;
 }
 
-export function saveStory(story: StoryProject): StoryProject {
+export async function saveStory(story: StoryProject): Promise<StoryProject> {
+  if (isSupabaseConfigured()) {
+    return saveStorySupabase(story);
+  }
   const db = readStoryDb();
   const idx = db.stories.findIndex((s) => s.id === story.id);
   const stamped = { ...story, updated_at: new Date().toISOString() };
-  if (idx >= 0) db.stories[idx] = stamped;
-  else db.stories.push(stamped);
+  if (idx >= 0) {
+    // Never let a save move a story to a different organisation.
+    if (db.stories[idx].organization_id !== story.organization_id) {
+      throw new Error('Could not save the story project');
+    }
+    db.stories[idx] = stamped;
+  } else {
+    db.stories.push(stamped);
+  }
   writeStoryDb(db);
   return stamped;
 }
 
 export function newStoryId(): string {
-  return `story-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  // Unguessable ids: ownership checks are the real barrier, but ids
+  // must not be a predictable timestamp sequence either.
+  return `story-${randomUUID()}`;
 }
-
-/** Local mode organisation, matching the base's mock organisation id. */
-export const LOCAL_ORG_ID = 'mock-org-123';

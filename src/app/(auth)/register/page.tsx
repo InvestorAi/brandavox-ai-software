@@ -18,18 +18,22 @@ import {
   Eye,
   EyeOff,
   ShieldAlert,
-  ShieldCheck,
-  KeyRound
+  ShieldCheck
 } from 'lucide-react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
-import MockGoogleModal from '@/components/ui/MockGoogleModal';
+
+const UNAVAILABLE_MESSAGE = 'Registration is not available yet — Zreela accounts are launching soon.';
 
 // Zod validation schemas for each step
 const step1Schema = z.object({
   fullName: z.string().min(2, 'Full name must be at least 2 characters'),
   email: z.string().email('Please enter a valid email address'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters')
+    .regex(/[A-Za-z]/, 'Password must contain a letter')
+    .regex(/[0-9]/, 'Password must contain a number'),
 });
 
 const step2Schema = z.object({
@@ -50,40 +54,36 @@ export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [isGoogleModalOpen, setIsGoogleModalOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const isSupabaseConfigured = () => {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     return url && url.trim() !== '' && !url.includes('your-project');
   };
 
-  const handleGoogleClick = async () => {
-    if (isSupabaseConfigured()) {
-      setLoading(true);
-      try {
-        const supabase = createClient();
-        await supabase.auth.signInWithOAuth({
-          provider: 'google',
-          options: {
-            redirectTo: `${window.location.origin}/api/auth/callback`,
-          },
-        });
-      } catch (err) {
-        setError('Failed to initialize Google registration');
-        setLoading(false);
-      }
-    } else {
-      setIsGoogleModalOpen(true);
-    }
-  };
+  // Accounts are only real when the backend is configured. When it is
+  // not, the page says so plainly and registration stays disabled —
+  // there is no demo sign-up.
+  const configured = Boolean(isSupabaseConfigured());
 
-  const handleGoogleSelect = (account: { email: string; fullName: string }) => {
-    setIsGoogleModalOpen(false);
-    setValue('fullName', account.fullName);
-    setValue('email', account.email);
-    setValue('password', 'mock-google-password-123');
-    setBotVerified(true);
-    setStep(2);
+  const handleGoogleClick = async () => {
+    if (!configured) {
+      setError(UNAVAILABLE_MESSAGE);
+      return;
+    }
+    setLoading(true);
+    try {
+      const supabase = createClient();
+      await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/api/auth/callback`,
+        },
+      });
+    } catch (err) {
+      setError('Failed to initialize Google registration');
+      setLoading(false);
+    }
   };
 
   // Bot check challenge states
@@ -92,12 +92,6 @@ export default function RegisterPage() {
   const [botAnswer, setBotAnswer] = useState('');
   const [botVerified, setBotVerified] = useState(false);
   const [botError, setBotError] = useState(false);
-
-  // Verification popup modal states
-  const [showVerificationModal, setShowVerificationModal] = useState(false);
-  const [verificationCode, setVerificationCode] = useState(['', '', '', '', '', '']);
-  const [sentCode, setSentCode] = useState('');
-  const [codeError, setCodeError] = useState<string | null>(null);
 
   // Generate dynamic captcha on load/step transition
   useEffect(() => {
@@ -127,7 +121,6 @@ export default function RegisterPage() {
   });
 
   const selectedPlan = watch('plan');
-  const userEmail = watch('email');
 
   // Verify the manual arithmetic puzzle
   const handleVerifyBot = () => {
@@ -168,42 +161,18 @@ export default function RegisterPage() {
     setStep((prev) => prev - 1);
   };
 
-  // Triggers the 6-Digit Email Verification Flow instead of instant registry posting
-  const handleInitiateRegistry = (e: React.FormEvent) => {
-    e.preventDefault();
-    handleSubmit(async (data) => {
-      // Generate random mock 6-digit confirmation code
-      const generatedCode = Math.floor(100000 + Math.random() * 900000).toString();
-      setSentCode(generatedCode);
-      setCodeError(null);
-      setShowVerificationModal(true);
-      
-      // Developer hint / test helper console log
-      console.log(`[SECURITY] Registration confirmation code sent to ${data.email}: ${generatedCode}`);
-    })(e);
-  };
-
-  const handleVerifyCodeSubmit = async () => {
-    const enteredCode = verificationCode.join('');
-    if (enteredCode !== sentCode) {
-      setCodeError('Incorrect 6-digit verification code. Please check your developer console or email logs.');
+  // Final step: create the real account. The backend creates the user,
+  // hashes the password and provisions the workspace — if the backend
+  // requires email confirmation, the account exists but has no session
+  // yet, and we say so instead of entering the studio.
+  const onSubmit = handleSubmit(async (data) => {
+    if (!configured) {
+      setError(UNAVAILABLE_MESSAGE);
       return;
     }
-
-    // Code matches, proceed with actual registration posting
     setLoading(true);
     setError(null);
-    setShowVerificationModal(false);
-
-    const formData = {
-      fullName: watch('fullName'),
-      email: watch('email'),
-      password: watch('password'),
-      orgName: watch('orgName'),
-      orgIndustry: watch('orgIndustry'),
-      orgSize: watch('orgSize'),
-      plan: watch('plan'),
-    };
+    setNotice(null);
 
     try {
       const response = await fetch('/api/auth/register', {
@@ -211,7 +180,7 @@ export default function RegisterPage() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(data),
       });
 
       const result = await response.json();
@@ -222,26 +191,21 @@ export default function RegisterPage() {
         return;
       }
 
+      if (result.data?.emailConfirmationRequired) {
+        setNotice(
+          'Your account is created. Check your email to confirm your address, then sign in to enter your studio.'
+        );
+        setLoading(false);
+        return;
+      }
+
       router.push('/overview');
       router.refresh();
     } catch (err) {
       setError('An unexpected error occurred during account provisioning.');
       setLoading(false);
     }
-  };
-
-  const handleCodeChange = (index: number, val: string) => {
-    if (isNaN(Number(val))) return;
-    const newCode = [...verificationCode];
-    newCode[index] = val.slice(-1);
-    setVerificationCode(newCode);
-
-    // Auto-focus next input
-    if (val && index < 5) {
-      const nextInput = document.getElementById(`code-in-${index + 1}`);
-      nextInput?.focus();
-    }
-  };
+  });
 
   return (
     <div className="min-h-screen bg-background text-text-primary flex flex-col justify-between p-6 md:p-12">
@@ -286,7 +250,19 @@ export default function RegisterPage() {
           </div>
         )}
 
-        <form onSubmit={handleInitiateRegistry} className="space-y-6">
+        {!configured && (
+          <div className="mb-6 p-4 bg-amber-950/30 border border-amber-500/20 text-amber-300 text-sm rounded-md font-sans">
+            {UNAVAILABLE_MESSAGE}
+          </div>
+        )}
+
+        {notice && (
+          <div className="mb-6 p-4 bg-emerald-950/30 border border-emerald-500/20 text-emerald-300 text-sm rounded-md font-sans">
+            {notice}
+          </div>
+        )}
+
+        <form onSubmit={onSubmit} className="space-y-6">
           {/* STEP 1: Personal User Profile details */}
           {step === 1 && (
             <div className="space-y-6">
@@ -358,6 +334,9 @@ export default function RegisterPage() {
                 {errors.password && (
                   <p className="text-xs text-red-500 mt-1 font-sans">{errors.password.message}</p>
                 )}
+                <p className="text-[11px] text-text-muted font-sans">
+                  At least 8 characters, with a letter and a number. Use the eye to check what you typed — your password is stored only as a secure hash.
+                </p>
               </div>
 
               {/* Bot Check challenge widget */}
@@ -629,13 +608,13 @@ export default function RegisterPage() {
             ) : (
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || !configured}
                 className="bg-accent hover:bg-accent-hover text-white py-3 px-8 rounded-badge font-sans font-medium text-sm flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
               >
                 {loading ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Provisioning Agency OS...</span>
+                    <span>Creating your workspace...</span>
                   </>
                 ) : (
                   <>
@@ -649,72 +628,6 @@ export default function RegisterPage() {
         </form>
       </main>
 
-      {/* 6-Digit Email Verification Overlay Modal */}
-      {showVerificationModal && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-6">
-          <div className="bg-surface border border-border-custom max-w-md w-full p-8 rounded-modal shadow-2xl relative space-y-6">
-            <div className="flex items-center gap-2.5 pb-3 border-b border-border-custom">
-              <KeyRound className="w-5 h-5 text-accent" />
-              <h3 className="font-display font-bold text-sm uppercase tracking-wider text-text-primary font-mono">
-                Email Authentication Required
-              </h3>
-            </div>
-
-            <div className="space-y-2 text-xs font-sans text-text-muted">
-              <p>We have dispatched a 6-digit confirmation key to:</p>
-              <strong className="text-text-primary block font-mono bg-background px-3 py-1.5 border border-border-custom rounded-sm">
-                {userEmail}
-              </strong>
-              <p>Type the verification code below to authorize and build your multi-tenant workspace.</p>
-              
-              {/* Dev notice hint */}
-              <div className="mt-2 p-2 bg-accent/5 border border-accent/20 rounded font-mono text-[9px] text-accent">
-                💡 Developer Test Code: <span className="font-bold underline">{sentCode}</span>
-              </div>
-            </div>
-
-            {codeError && (
-              <div className="p-3 bg-red-950/30 border border-red-500/20 text-red-400 text-xs rounded font-sans">
-                {codeError}
-              </div>
-            )}
-
-            {/* Verification code fields */}
-            <div className="flex justify-between gap-2.5">
-              {verificationCode.map((digit, idx) => (
-                <input
-                  key={idx}
-                  id={`code-in-${idx}`}
-                  type="text"
-                  maxLength={1}
-                  value={digit}
-                  onChange={(e) => handleCodeChange(idx, e.target.value)}
-                  className="w-12 h-12 bg-background border border-border-custom text-text-primary text-lg font-mono font-bold text-center rounded focus:outline-none focus:border-accent"
-                />
-              ))}
-            </div>
-
-            {/* Action buttons */}
-            <div className="flex justify-end gap-3 pt-4 border-t border-border-custom/60">
-              <button
-                type="button"
-                onClick={() => setShowVerificationModal(false)}
-                className="py-2.5 px-4 bg-zinc-900 border border-border-custom hover:border-accent text-text-primary text-[10px] font-mono font-bold uppercase rounded cursor-pointer transition-all"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleVerifyCodeSubmit}
-                className="py-2.5 px-6 bg-accent hover:bg-accent-hover text-white text-[10px] font-mono font-bold uppercase rounded cursor-pointer transition-all"
-              >
-                Confirm Code
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Footer */}
       <footer className="max-w-7xl mx-auto w-full text-center text-xs text-text-muted mt-8 font-sans">
         Already have an account?{' '}
@@ -722,11 +635,6 @@ export default function RegisterPage() {
           Sign in
         </Link>
       </footer>
-      <MockGoogleModal
-        isOpen={isGoogleModalOpen}
-        onClose={() => setIsGoogleModalOpen(false)}
-        onSelect={handleGoogleSelect}
-      />
     </div>
   );
 }

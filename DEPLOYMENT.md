@@ -17,16 +17,6 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 
 # -------------------------------------------------------------
-# MySQL Configuration (User & Organization Registry Backend)
-# -------------------------------------------------------------
-# If active, registrations and logins bypass Supabase auth and write directly to MySQL
-MYSQL_HOST=localhost
-MYSQL_USER=brandavox_admin
-MYSQL_PASSWORD=secure_mysql_password
-MYSQL_DATABASE=brandavox_db
-MYSQL_PORT=3306
-
-# -------------------------------------------------------------
 # AI Core Brain Configuration (LLM Providers)
 # -------------------------------------------------------------
 # Primary LLM provider key
@@ -46,7 +36,11 @@ JWT_SECRET=your_jwt_secret_token_for_cookie_signings
 
 ## 2. Database Schema Configuration
 
-### Option A: Using PostgreSQL / Supabase
+Supabase is the only account/data backend. (An alternate MySQL auth
+path existed in the base codebase; it bypassed Supabase Auth and stored
+passwords in plaintext, and it has been removed entirely — there are
+no `MYSQL_*` settings anymore, and none must ever be reintroduced.)
+
 1. Link the local configurations to your hosted Supabase project:
    ```bash
    npx supabase link --project-ref your-supabase-project-id
@@ -55,15 +49,15 @@ JWT_SECRET=your_jwt_secret_token_for_cookie_signings
    ```bash
    npx supabase db push
    ```
-   *Pushes base CRM, campaign tables, RLS policies, and triggers.*
+   *Pushes base CRM, campaign tables, RLS policies, and triggers. The
+   story-studio migrations create `story_projects` and its
+   organisation-scoping RLS policy — both must be applied before real
+   user accounts are used.*
 
-### Option B: Using MySQL Backend
-1. Connect to your MySQL server instance.
-2. Execute the schema script located at `supabase/mysql_schema.sql` to initialize `users`, `organizations`, and `feature_flags` tables:
-   ```bash
-   mysql -u brandavox_admin -p -h localhost brandavox_db < supabase/mysql_schema.sql
-   ```
-   *(Note: The MySQL connector helper at `src/lib/db/mysql.ts` will also automatically initialize these tables on server start if they are missing.)*
+> **Fail-closed note:** with no Supabase variables set, a production
+> deployment refuses sign-in and all protected pages/APIs plainly
+> ("Sign-in is not available yet") instead of serving the app. The
+> permissive local mode exists only under `next dev`.
 
 ---
 

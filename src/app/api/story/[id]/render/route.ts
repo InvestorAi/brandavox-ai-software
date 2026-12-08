@@ -3,6 +3,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getStory, saveStory } from '@/lib/story/store';
+import { requireStoryAccess } from '@/lib/story/access';
 import { renderMp4 } from '@/lib/story/render';
 
 export const runtime = 'nodejs';
@@ -12,11 +13,17 @@ export async function POST(
   _request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const access = await requireStoryAccess();
+  if (!access.ok) return access.response;
+
   try {
     const { id } = await context.params;
-    const story = getStory(id);
+    const story = await getStory(id, access.organizationId);
     if (!story) {
-      return NextResponse.json({ success: false, data: null, error: 'Story not found' }, { status: 404 });
+      return NextResponse.json(
+        { success: false, data: null, error: 'Story not found' },
+        { status: 404 }
+      );
     }
     if (!story.scenes.length) {
       return NextResponse.json(
@@ -26,7 +33,7 @@ export async function POST(
     }
 
     const result = await renderMp4(story);
-    const saved = saveStory({
+    const saved = await saveStory({
       ...story,
       renderedFile: `${story.id}.mp4`,
       status: 'exported',
@@ -41,10 +48,12 @@ export async function POST(
       },
       error: null,
     });
-  } catch (err: any) {
+  } catch (err) {
+    // Render errors can carry tool output — keep the detail in the
+    // server log and return a plain message to the caller.
     console.error('Error rendering story video:', err);
     return NextResponse.json(
-      { success: false, data: null, error: err.message || 'Render failed' },
+      { success: false, data: null, error: 'Render failed — please try again' },
       { status: 500 }
     );
   }

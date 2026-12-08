@@ -4,15 +4,30 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { runAgent } from '@/lib/ai/agentRouter';
 import type { StoryAgentOutput } from '@/types/ai.types';
-import { LOCAL_ORG_ID, listStories, newStoryId, saveStory } from '@/lib/story/store';
+import { listStories, newStoryId, saveStory } from '@/lib/story/store';
+import { requireStoryAccess } from '@/lib/story/access';
 import type { AspectRatio, StoryPlatform, StoryProject } from '@/lib/story/types';
 
 export async function GET() {
-  const stories = listStories(LOCAL_ORG_ID);
-  return NextResponse.json({ success: true, data: stories, error: null });
+  const access = await requireStoryAccess();
+  if (!access.ok) return access.response;
+
+  try {
+    const stories = await listStories(access.organizationId);
+    return NextResponse.json({ success: true, data: stories, error: null });
+  } catch (err) {
+    console.error('Error listing story projects:', err);
+    return NextResponse.json(
+      { success: false, data: null, error: 'Server error' },
+      { status: 500 }
+    );
+  }
 }
 
 export async function POST(request: NextRequest) {
+  const access = await requireStoryAccess();
+  if (!access.ok) return access.response;
+
   try {
     const body = await request.json();
     const { idea, niche, platform, aspectRatio } = body as {
@@ -30,7 +45,7 @@ export async function POST(request: NextRequest) {
     }
 
     const aiResult = await runAgent<StoryAgentOutput>({
-      organizationId: LOCAL_ORG_ID,
+      organizationId: access.organizationId,
       agent: 'story',
       userInput: {
         idea: idea.trim(),
@@ -51,7 +66,7 @@ export async function POST(request: NextRequest) {
     const now = new Date().toISOString();
     const project: StoryProject = {
       id: newStoryId(),
-      organization_id: LOCAL_ORG_ID,
+      organization_id: access.organizationId,
       title: draft.title,
       idea: idea.trim(),
       niche: niche || 'general',
@@ -70,12 +85,12 @@ export async function POST(request: NextRequest) {
       updated_at: now,
     };
 
-    const saved = saveStory(project);
+    const saved = await saveStory(project);
     return NextResponse.json({ success: true, data: saved, meta: aiResult.meta, error: null });
-  } catch (err: any) {
+  } catch (err) {
     console.error('Error creating story project:', err);
     return NextResponse.json(
-      { success: false, data: null, error: err.message || 'Server error' },
+      { success: false, data: null, error: 'Server error' },
       { status: 500 }
     );
   }

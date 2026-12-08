@@ -1,13 +1,26 @@
+// Zreela API — Create account (registration)
+// Location: src/app/api/auth/register/route.ts
+//
+// Real registration only: the account is created by the account backend
+// (Supabase Auth), which hashes the password server-side — the password
+// is never stored or compared in plaintext anywhere in this codebase,
+// and there is no alternate credential store. When the backend is not
+// configured this route refuses plainly instead of returning a fake
+// success.
+
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
+import { AUTH_UNAVAILABLE_MESSAGE, isSupabaseConfigured } from '@/lib/supabase/config';
 import { z } from 'zod';
-import { readMockDb, writeMockDb } from '@/lib/utils/mockDb';
-import { isMysqlConfigured, initMysqlTables, saveUserToMysql, verifyUserInMysql } from '@/lib/db/mysql';
 
 const registerSchema = z.object({
   email: z.string().email('Invalid email address'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters')
+    .regex(/[A-Za-z]/, 'Password must contain a letter')
+    .regex(/[0-9]/, 'Password must contain a number'),
   fullName: z.string().min(2, 'Full name must be at least 2 characters'),
   orgName: z.string().min(2, 'Organization name must be at least 2 characters'),
   orgIndustry: z.string().min(2, 'Industry must be at least 2 characters'),
@@ -15,54 +28,22 @@ const registerSchema = z.object({
   plan: z.enum(['starter', 'professional', 'agency']),
 });
 
-const isSupabaseConfigured = () => {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  return url && url.trim() !== '' && !url.includes('your-project');
-};
-
 const DISPOSABLE_DOMAINS = [
   'tempmail.com', 'mailinator.com', 'guerrillamail.com', '10minutemail.com',
   'sharklasers.com', 'yopmail.com', 'dispostable.com', 'getairmail.com',
   'burnemail.com', 'temp-mail.org', 'tempmailaddress.com'
 ];
 
-function syncUserToEmailMarketing(email: string, fullName: string) {
-  try {
-    const db = readMockDb();
-    const config = db.emailMarketingConfig || {
-      activeSyncProvider: 'aws_ses',
-      authRoute: 'zeptomail',
-      transactionalRoute: 'aws_ses',
-      marketingRoute: 'alibaba_directmail',
-      syncHistory: []
-    };
-
-    const newSync = {
-      id: `sync-${Math.random().toString(36).substring(2, 9)}`,
-      email,
-      fullName,
-      provider: config.activeSyncProvider,
-      status: 'success' as const,
-      timestamp: new Date().toISOString()
-    };
-
-    config.syncHistory = [newSync, ...(config.syncHistory || [])].slice(0, 50);
-    db.emailMarketingConfig = config;
-    writeMockDb(db);
-    console.log(`[Email Sync] Synchronized user ${fullName} (${email}) to ${config.activeSyncProvider}`);
-  } catch (err) {
-    console.error('Failed to run email marketing sync:', err);
-  }
-}
-
 async function sendWelcomeEmail(email: string, fullName: string) {
   try {
     const apiKey = process.env.RESEND_API_KEY;
     if (!apiKey || apiKey.includes('your-')) {
-      console.log(`[Email Service] RESEND_API_KEY not configured. Simulated welcome email dispatched to ${email}`);
+      // Mail provider not configured — registration still succeeds;
+      // the welcome email is simply skipped.
       return;
     }
 
+    const firstName = fullName.split(' ')[0] || 'there';
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -70,29 +51,18 @@ async function sendWelcomeEmail(email: string, fullName: string) {
         'Authorization': `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        from: process.env.EMAIL_FROM || 'Brandavox <welcome@brandavox.ai>',
+        from: process.env.EMAIL_FROM || 'Zreela <welcome@zreela.com>',
         to: [email],
-        subject: 'Welcome to Brandavox AI!',
+        subject: 'Welcome to Zreela!',
         html: `
           <div style="font-family: sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #eaeaea; border-radius: 5px;">
-            <div style="background-color: #f97316; color: #fff; padding: 15px; text-align: center; font-weight: bold; font-size: 18px; letter-spacing: 2px;">
-              BRANDAVOX AI
-            </div>
             <div style="padding: 20px; color: #333; line-height: 1.6;">
-              <h2 style="font-size: 20px; font-weight: bold; margin-top: 0; color: #111;">Hello ${fullName},</h2>
-              <p>Welcome to <strong>Brandavox AI</strong> — the ultimate humanoid agency operating system designed for modern creators, designers, and marketers.</p>
-              <p>Your multi-tenant workspace registry has been initialized. You now have full access to our 18 autonomous command suites, including:</p>
-              <ul>
-                <li>High-fidelity Voice Cloning Studio</li>
-                <li>Real-time Neural Image Generator</li>
-                <li>Viral Reels AI Publisher</li>
-                <li>Row-Level Security Sandboxed CRM</li>
-              </ul>
-              <p>We are excited to power your brand operations.</p>
+              <h2 style="font-size: 20px; font-weight: bold; margin-top: 0; color: #111;">Hello ${firstName},</h2>
+              <p>Welcome to <strong>Zreela</strong> — the studio where stories become films. Your workspace is ready: take a story from a single idea to a finished video — script, storyboard, voice and render — in one place.</p>
+              <p>We are glad to have you.</p>
               <hr style="border: 0; border-top: 1px solid #eaeaea; margin: 20px 0;" />
               <p style="font-size: 10px; color: #888; text-align: center;">
-                © 2026 Brandavox Corporations. Aba, Abia State, Nigeria.<br />
-                This is a transactional workspace setup confirmation notification.
+                Zreela — a Brandavox Ltd product, Aba, Abia State, Nigeria.
               </p>
             </div>
           </div>
@@ -100,14 +70,11 @@ async function sendWelcomeEmail(email: string, fullName: string) {
       }),
     });
 
-    if (response.ok) {
-      console.log(`[Email Service] Welcome email successfully sent to ${email}`);
-    } else {
-      const errorText = await response.ok ? '' : await response.text();
-      console.error(`[Email Service] Resend API error response: ${errorText}`);
+    if (!response.ok) {
+      console.error('Welcome email could not be sent (provider error).');
     }
   } catch (err) {
-    console.error('[Email Service] Failed to dispatch welcome email:', err);
+    console.error('Welcome email could not be sent.');
   }
 }
 
@@ -127,24 +94,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { email, password, fullName, orgName, orgIndustry, orgSize, plan } = result.data;
+    if (!isSupabaseConfigured()) {
+      return NextResponse.json(
+        { success: false, data: null, error: AUTH_UNAVAILABLE_MESSAGE },
+        { status: 503 }
+      );
+    }
+
+    const { email, password, fullName, orgName, plan } = result.data;
 
     // Burner email blocker check
     const emailParts = email.split('@');
     const domain = emailParts[emailParts.length - 1].toLowerCase();
     if (DISPOSABLE_DOMAINS.includes(domain)) {
-      try {
-        const db = readMockDb();
-        if (db.securityStats) {
-          db.securityStats.burnerEmailIntercepts = (db.securityStats.burnerEmailIntercepts || 0) + 1;
-        } else {
-          db.securityStats = { rateLimitBlocks: 42, burnerEmailIntercepts: 19 };
-        }
-        writeMockDb(db);
-      } catch (err) {
-        console.error('Failed to increment burner email intercept count:', err);
-      }
-
       return NextResponse.json(
         {
           success: false,
@@ -155,66 +117,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // If MySQL is configured, use it as the user storage backend
-    if (isMysqlConfigured()) {
-      try {
-        await initMysqlTables();
-        const existingUser = await verifyUserInMysql(email);
-        if (existingUser) {
-          return NextResponse.json(
-            { success: false, data: null, error: 'Registration rejected: Email already registered.' },
-            { status: 400 }
-          );
-        }
-
-        const userId = `usr-${Math.random().toString(36).substring(2, 9)}`;
-        const orgId = `org-${Math.random().toString(36).substring(2, 9)}`;
-        const cleanOrgSlug = orgName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-
-        await saveUserToMysql({
-          userId,
-          email,
-          passwordHash: password, // Hashed locally or stored securely
-          fullName,
-          role: 'owner',
-          orgId,
-          orgName,
-          orgSlug: cleanOrgSlug,
-          plan,
-        });
-
-        syncUserToEmailMarketing(email, fullName);
-        await sendWelcomeEmail(email, fullName);
-        
-        return NextResponse.json({
-          success: true,
-          data: {
-            userId,
-            organizationId: orgId,
-          },
-          error: null,
-        });
-      } catch (err: any) {
-        return NextResponse.json(
-          { success: false, data: null, error: `MySQL Registry failure: ${err.message}` },
-          { status: 500 }
-        );
-      }
-    }
-
-    if (!isSupabaseConfigured()) {
-      syncUserToEmailMarketing(email, fullName);
-      await sendWelcomeEmail(email, fullName);
-      return NextResponse.json({
-        success: true,
-        data: {
-          userId: `usr-${Math.random().toString(36).substring(2, 9)}`,
-          organizationId: 'mock-org-123',
-        },
-        error: null,
-      });
-    }
-    
     // Create organization slug (clean string for URLs)
     const orgSlug = orgName
       .toLowerCase()
@@ -226,7 +128,7 @@ export async function POST(request: NextRequest) {
     const supabase = await createClient();
     const serviceSupabase = createServiceClient();
 
-    // 1. Sign up the user in Supabase Auth
+    // 1. Sign up the user in Supabase Auth (password hashed by the backend)
     const { data: authData, error: authError } = await supabase.auth.signUp({
       email,
       password,
@@ -272,11 +174,12 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (orgError) {
+      console.error('Organization creation failed during registration.');
       return NextResponse.json(
         {
           success: false,
           data: null,
-          error: `Organization creation failed: ${orgError.message}`,
+          error: 'Account setup failed — please try again.',
         },
         { status: 500 }
       );
@@ -294,11 +197,12 @@ export async function POST(request: NextRequest) {
       });
 
     if (userError) {
+      console.error('User profile creation failed during registration.');
       return NextResponse.json(
         {
           success: false,
           data: null,
-          error: `User profile creation failed: ${userError.message}`,
+          error: 'Account setup failed — please try again.',
         },
         { status: 500 }
       );
@@ -328,8 +232,8 @@ export async function POST(request: NextRequest) {
           WHITE_LABEL: plan === 'agency',
         },
       });
-    // 6. Sync user to email marketing provider and send welcome email
-    syncUserToEmailMarketing(email, fullName);
+
+    // 6. Welcome email (best-effort; never blocks registration)
     await sendWelcomeEmail(email, fullName);
 
     return NextResponse.json({
@@ -337,10 +241,15 @@ export async function POST(request: NextRequest) {
       data: {
         userId,
         organizationId: org.id,
+        // When email confirmation is enabled on the backend there is
+        // no session yet — the client shows a "check your email" state
+        // instead of entering the studio.
+        emailConfirmationRequired: !authData.session,
       },
       error: null,
     });
   } catch (err: unknown) {
+    console.error('Registration error:', err);
     return NextResponse.json(
       {
         success: false,

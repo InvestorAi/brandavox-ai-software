@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import { getStory } from '@/lib/story/store';
+import { requireStoryAccess } from '@/lib/story/access';
 import { buildRenderPlan, buildSrt, renderedPath } from '@/lib/story/render';
 
 export const runtime = 'nodejs';
@@ -12,10 +13,16 @@ export async function GET(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const access = await requireStoryAccess();
+  if (!access.ok) return access.response;
+
   const { id } = await context.params;
-  const story = getStory(id);
+  const story = await getStory(id, access.organizationId);
   if (!story) {
-    return NextResponse.json({ success: false, data: null, error: 'Story not found' }, { status: 404 });
+    return NextResponse.json(
+      { success: false, data: null, error: 'Story not found' },
+      { status: 404 }
+    );
   }
   const kind = request.nextUrl.searchParams.get('kind') || 'package';
   const safeTitle = story.title.replace(/[^a-z0-9-_]+/gi, '-').toLowerCase();

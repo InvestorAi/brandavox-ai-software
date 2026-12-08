@@ -3,17 +3,24 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getStory, saveStory } from '@/lib/story/store';
+import { requireStoryAccess } from '@/lib/story/access';
 import { imageForPrompt } from '@/lib/story/storyboard';
 
 export async function POST(
   request: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const access = await requireStoryAccess();
+  if (!access.ok) return access.response;
+
   try {
     const { id } = await context.params;
-    const story = getStory(id);
+    const story = await getStory(id, access.organizationId);
     if (!story) {
-      return NextResponse.json({ success: false, data: null, error: 'Story not found' }, { status: 404 });
+      return NextResponse.json(
+        { success: false, data: null, error: 'Story not found' },
+        { status: 404 }
+      );
     }
     const body = await request.json().catch(() => ({}));
     const regenerateAll = Boolean((body as any)?.all);
@@ -25,17 +32,17 @@ export async function POST(
       return { ...scene, imageUrl: imageForPrompt(scene.imagePrompt, story.aspectRatio) };
     });
 
-    const saved = saveStory({
+    const saved = await saveStory({
       ...story,
       scenes,
       renderedFile: null,
       status: scenes.every((s) => s.imageUrl) ? 'storyboard_ready' : story.status,
     });
     return NextResponse.json({ success: true, data: saved, error: null });
-  } catch (err: any) {
+  } catch (err) {
     console.error('Error building storyboard:', err);
     return NextResponse.json(
-      { success: false, data: null, error: err.message || 'Server error' },
+      { success: false, data: null, error: 'Server error' },
       { status: 500 }
     );
   }

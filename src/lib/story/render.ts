@@ -115,6 +115,48 @@ export interface RenderResult {
   captionsBurned: boolean;
 }
 
+// ---------------------------------------------------------------------
+// Scene-image fetching (server-side) — guarded.
+//
+// Scene objects are client-editable, so an image URL is untrusted
+// input. The storyboard only ever produces URLs from one photo host;
+// the renderer fetches from that host only, over HTTPS, with a timeout,
+// a size cap and an image content-type check. Anything else is refused
+// before a request is made — no internal, loopback or arbitrary remote
+// addresses can be reached through a render.
+// ---------------------------------------------------------------------
+const ALLOWED_IMAGE_HOSTS = new Set(['images.unsplash.com']);
+const IMAGE_FETCH_TIMEOUT_MS = 15_000;
+const MAX_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB
+
+async function fetchSceneImage(rawUrl: string, sceneIndex: number): Promise<Buffer> {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error(`Scene ${sceneIndex + 1} has an invalid image address`);
+  }
+  if (parsed.protocol !== 'https:' || !ALLOWED_IMAGE_HOSTS.has(parsed.hostname)) {
+    throw new Error(`Scene ${sceneIndex + 1} image is not from the storyboard image library`);
+  }
+  const res = await fetch(parsed.toString(), {
+    signal: AbortSignal.timeout(IMAGE_FETCH_TIMEOUT_MS),
+    redirect: 'error',
+  });
+  if (!res.ok) {
+    throw new Error(`Could not fetch scene image ${sceneIndex + 1} (HTTP ${res.status})`);
+  }
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.startsWith('image/')) {
+    throw new Error(`Scene ${sceneIndex + 1} did not return an image`);
+  }
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.byteLength > MAX_IMAGE_BYTES) {
+    throw new Error(`Scene ${sceneIndex + 1} image is too large`);
+  }
+  return buf;
+}
+
 export async function renderMp4(project: StoryProject): Promise<RenderResult> {
   const plan = buildRenderPlan(project);
   const { width, height } = plan;
@@ -125,12 +167,10 @@ export async function renderMp4(project: StoryProject): Promise<RenderResult> {
   fs.mkdirSync(tmp, { recursive: true });
 
   try {
-    // 1. Fetch scene stills
+    // 1. Fetch scene stills (allowlisted host only — see fetchSceneImage)
     const imageFiles: string[] = [];
     for (let i = 0; i < plan.scenes.length; i++) {
-      const res = await fetch(plan.scenes[i].image);
-      if (!res.ok) throw new Error(`Could not fetch scene image ${i + 1} (HTTP ${res.status})`);
-      const buf = Buffer.from(await res.arrayBuffer());
+      const buf = await fetchSceneImage(plan.scenes[i].image, i);
       const file = path.join(tmp, `scene-${i}.jpg`);
       fs.writeFileSync(file, buf);
       imageFiles.push(file);

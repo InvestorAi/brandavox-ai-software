@@ -8,7 +8,8 @@ import * as z from 'zod';
 import { Mail, Lock, Loader2, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
-import MockGoogleModal from '@/components/ui/MockGoogleModal';
+
+const UNAVAILABLE_MESSAGE = 'Sign-in is not available yet — Zreela accounts are launching soon.';
 
 const loginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
@@ -22,62 +23,33 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [isGoogleModalOpen, setIsGoogleModalOpen] = useState(false);
 
   const isSupabaseConfigured = () => {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     return url && url.trim() !== '' && !url.includes('your-project');
   };
 
+  // Accounts are only real when the backend is configured. When it is
+  // not, the page says so plainly and the form stays disabled — there
+  // is no demo sign-in.
+  const configured = Boolean(isSupabaseConfigured());
+
   const handleGoogleClick = async () => {
-    if (isSupabaseConfigured()) {
-      setLoading(true);
-      try {
-        const supabase = createClient();
-        await supabase.auth.signInWithOAuth({
-          provider: 'google',
-          options: {
-            redirectTo: `${window.location.origin}/api/auth/callback`,
-          },
-        });
-      } catch (err) {
-        setError('Failed to initialize Google login');
-        setLoading(false);
-      }
-    } else {
-      setIsGoogleModalOpen(true);
+    if (!configured) {
+      setError(UNAVAILABLE_MESSAGE);
+      return;
     }
-  };
-
-  const handleGoogleSelect = async (account: { email: string; fullName: string }) => {
-    setIsGoogleModalOpen(false);
     setLoading(true);
-    setError(null);
-
     try {
-      const response = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
+      const supabase = createClient();
+      await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/api/auth/callback`,
         },
-        body: JSON.stringify({
-          email: account.email,
-          password: 'mock-google-password-123',
-        }),
       });
-
-      const result = await response.json();
-
-      if (!result.success) {
-        setError(result.error || 'Google login failed');
-        setLoading(false);
-        return;
-      }
-
-      router.push('/overview');
-      router.refresh();
     } catch (err) {
-      setError('An unexpected error occurred during Google sign in.');
+      setError('Failed to initialize Google login');
       setLoading(false);
     }
   };
@@ -167,6 +139,11 @@ export default function LoginPage() {
 
           {/* Form container */}
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+            {!configured && (
+              <div className="p-4 bg-amber-950/30 border border-amber-500/20 text-amber-300 text-sm rounded-md font-sans">
+                {UNAVAILABLE_MESSAGE}
+              </div>
+            )}
             {error && (
               <div className="p-4 bg-red-950/30 border border-red-500/20 text-red-400 text-sm rounded-md font-sans">
                 {error}
@@ -187,7 +164,7 @@ export default function LoginPage() {
                   {...register('email')}
                   className="w-full pl-10 pr-4 py-3 bg-surface border border-border-custom text-text-primary rounded-badge font-sans text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors placeholder:text-text-muted/50"
                   placeholder="name@agency.com"
-                  disabled={loading}
+                  disabled={loading || !configured}
                 />
               </div>
               {errors.email && (
@@ -217,7 +194,7 @@ export default function LoginPage() {
                 {...register('password')}
                 className="w-full pl-10 pr-12 py-3 bg-surface border border-border-custom text-text-primary rounded-badge font-sans text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors placeholder:text-text-muted/50"
                 placeholder="••••••••"
-                disabled={loading}
+                disabled={loading || !configured}
               />
               <button
                 type="button"
@@ -235,7 +212,7 @@ export default function LoginPage() {
             {/* Submit Button */}
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || !configured}
               className="w-full bg-accent hover:bg-accent-hover text-white py-3 px-4 rounded-badge font-sans font-medium text-sm flex items-center justify-center gap-2 transition-colors duration-150 disabled:opacity-50 cursor-pointer"
             >
               {loading ? (
@@ -266,7 +243,7 @@ export default function LoginPage() {
           <button
             type="button"
             onClick={handleGoogleClick}
-            disabled={loading}
+            disabled={loading || !configured}
             className="w-full bg-surface hover:bg-surface/80 border border-border-custom text-text-primary py-3 px-4 rounded-badge font-sans text-sm flex items-center justify-center gap-3 transition-colors duration-150 cursor-pointer disabled:opacity-50"
           >
             {/* Simple SVG Google Icon */}
@@ -288,11 +265,6 @@ export default function LoginPage() {
           </p>
         </div>
       </div>
-      <MockGoogleModal
-        isOpen={isGoogleModalOpen}
-        onClose={() => setIsGoogleModalOpen(false)}
-        onSelect={handleGoogleSelect}
-      />
     </div>
   );
 }
