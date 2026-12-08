@@ -32,6 +32,7 @@ import { PRODUCT } from '@/lib/brand';
 import { TEMPLATES } from '@/lib/story/niches';
 import JsonLd from '@/components/JsonLd';
 import ScrollReveal from '@/components/ScrollReveal';
+import TemplatePreviewVideo from '@/components/TemplatePreviewVideo';
 
 const IDEA_CHIPS: { label: string; prompt: string }[] = [
   {
@@ -227,7 +228,7 @@ export default function LandingPage() {
 
       {/* HERO + PROMPT COMPOSER */}
       <section className="max-w-7xl mx-auto px-6 pt-20 pb-16 lg:pt-28 w-full">
-        <div className="max-w-3xl mx-auto text-center space-y-6" data-reveal="up">
+        <div className="max-w-3xl mx-auto text-center space-y-6" data-reveal="right" data-reveal-sync="">
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-surface border border-border-custom rounded-badge text-[10px] font-mono text-accent uppercase tracking-widest">
             <Sparkles className="w-3.5 h-3.5" />
             <span>Story &amp; faceless video studio</span>
@@ -248,8 +249,8 @@ export default function LandingPage() {
         </div>
 
         {/* Prompt composer */}
-        <div className="max-w-3xl mx-auto mt-10" data-reveal="up">
-          <div className="bg-surface border border-border-custom rounded-card p-4 md:p-5 space-y-4 focus-within:border-accent/60 transition-colors">
+        <div className="max-w-3xl mx-auto mt-10" data-reveal="left" data-reveal-sync="">
+          <div className="neon-glow bg-surface border border-border-custom rounded-card p-4 md:p-5 space-y-4 focus-within:border-accent/60 transition-colors">
             <textarea
               value={idea}
               onChange={(e) => setIdea(e.target.value)}
@@ -317,7 +318,7 @@ export default function LandingPage() {
                 key={cap.title}
                 className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center"
               >
-                <div className={`space-y-5 ${flip ? 'lg:order-2' : ''}`} data-reveal={flip ? 'right' : 'left'}>
+                <div className={`space-y-5 ${flip ? 'lg:order-2' : ''}`} data-reveal="right" data-reveal-sync="">
                   <div className="w-11 h-11 rounded-badge bg-accent/5 border border-accent/10 flex items-center justify-center">
                     <Icon className="w-5 h-5 text-accent" />
                   </div>
@@ -332,8 +333,8 @@ export default function LandingPage() {
                     ))}
                   </ul>
                 </div>
-                <div className={`${flip ? 'lg:order-1' : ''}`} data-reveal={flip ? 'left' : 'right'}>
-                  <div className="neon-card bg-surface border border-border-custom rounded-card p-6 md:p-8 space-y-4">
+                <div className={`${flip ? 'lg:order-1' : ''}`} data-reveal="left" data-reveal-sync="">
+                  <div className="neon-card neon-glow bg-surface border border-border-custom rounded-card p-6 md:p-8 space-y-4">
                     <div className="flex items-center justify-between border-b border-border-custom pb-3">
                       <span className="text-[10px] font-mono uppercase tracking-wider text-text-muted">
                         Step {idx + 1} of the pipeline
@@ -344,6 +345,7 @@ export default function LandingPage() {
                       {cap.points.map((point, i) => (
                         <div
                           key={point}
+                          data-reveal="up"
                           className="flex items-center gap-3 bg-background border border-border-custom rounded-badge px-4 py-3"
                         >
                           <span className="font-display font-bold text-accent text-sm">
@@ -387,8 +389,9 @@ export default function LandingPage() {
                 data-reveal={tIdx % 2 === 0 ? 'left' : 'right'}
                 className="neon-card group bg-surface border border-border-custom rounded-card overflow-hidden flex flex-col hover:border-accent/50 transition-colors"
               >
-                <div className={`h-28 bg-gradient-to-br ${template.gradient} relative`}>
-                  <span className="absolute bottom-3 left-4 text-[10px] font-mono uppercase tracking-wider text-white/90 bg-black/30 px-2 py-1 rounded-badge">
+                <div className={`h-28 bg-gradient-to-br ${template.gradient} relative overflow-hidden`}>
+                  <TemplatePreviewVideo src={template.video} />
+                  <span className="absolute bottom-3 left-4 z-10 text-[10px] font-mono uppercase tracking-wider text-white/90 bg-black/30 px-2 py-1 rounded-badge">
                     {template.format}
                   </span>
                 </div>

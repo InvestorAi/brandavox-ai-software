@@ -101,6 +101,9 @@ export interface StoryTemplate {
   platform: string;
   seedIdea: string;
   gradient: string;
+  // Stock-footage style preview for the landing-page template card
+  // (see public/videos/templates/SOURCES.md for source + licence).
+  video: string;
 }
 
 export const TEMPLATES: StoryTemplate[] = [
@@ -113,6 +116,7 @@ export const TEMPLATES: StoryTemplate[] = [
     platform: 'youtube',
     seedIdea: 'A proud young hunter ignores the oldest rule of the forest, and the forest answers him on the walk home.',
     gradient: 'from-amber-500/40 via-orange-600/20 to-transparent',
+    video: '/videos/templates/folktale.mp4',
   },
   {
     slug: 'mystery-countdown',
@@ -123,6 +127,7 @@ export const TEMPLATES: StoryTemplate[] = [
     platform: 'youtube',
     seedIdea: 'A lighthouse keeper’s log ends mid-sentence on a calm night — and the light was found still burning.',
     gradient: 'from-indigo-500/40 via-blue-700/20 to-transparent',
+    video: '/videos/templates/open-case.mp4',
   },
   {
     slug: 'history-turning-point',
@@ -133,6 +138,7 @@ export const TEMPLATES: StoryTemplate[] = [
     platform: 'youtube',
     seedIdea: 'The night a small river town became the centre of an empire’s gold trade.',
     gradient: 'from-yellow-500/30 via-amber-700/20 to-transparent',
+    video: '/videos/templates/turning-point.mp4',
   },
   {
     slug: 'market-lesson',
@@ -143,6 +149,7 @@ export const TEMPLATES: StoryTemplate[] = [
     platform: 'reels',
     seedIdea: 'A food seller with a queue every morning discovers why the money never stays.',
     gradient: 'from-emerald-500/40 via-teal-700/20 to-transparent',
+    video: '/videos/templates/market-lesson.mp4',
   },
   {
     slug: 'sixty-second-wonder',
@@ -153,6 +160,7 @@ export const TEMPLATES: StoryTemplate[] = [
     platform: 'shorts',
     seedIdea: 'There is a lake that can turn a bird to stone — here is what is actually in the water.',
     gradient: 'from-cyan-500/40 via-sky-700/20 to-transparent',
+    video: '/videos/templates/sixty-second-wonder.mp4',
   },
   {
     slug: 'the-decision',
@@ -163,5 +171,6 @@ export const TEMPLATES: StoryTemplate[] = [
     platform: 'youtube',
     seedIdea: 'At the gate of the city, an old man must choose between the son who left and the stranger who stayed.',
     gradient: 'from-rose-500/40 via-red-700/20 to-transparent',
+    video: '/videos/templates/the-decision.mp4',
   },
 ];
