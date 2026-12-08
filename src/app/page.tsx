@@ -31,6 +31,7 @@ import {
 import { PRODUCT } from '@/lib/brand';
 import { TEMPLATES } from '@/lib/story/niches';
 import JsonLd from '@/components/JsonLd';
+import ScrollReveal from '@/components/ScrollReveal';
 
 const IDEA_CHIPS: { label: string; prompt: string }[] = [
   {
@@ -189,13 +190,14 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-text-primary flex flex-col font-sans selection:bg-accent selection:text-white">
+    <div className="glow-bg min-h-screen bg-background text-text-primary flex flex-col font-sans selection:bg-accent selection:text-white">
       <JsonLd />
+      <ScrollReveal />
       {/* NAV */}
       <header className="border-b border-border-custom bg-background/80 backdrop-blur-sm sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-3">
-            <img src="/brand/zreela-lockup-plain.png" alt="Zreela" className="h-10 w-auto" />
+          <Link href="/" className="logo-shine flex items-center gap-3">
+            <img src="/brand/zreela-lockup-plain.png" alt="Zreela" className="logo-animated h-10 w-auto" />
           </Link>
 
           <nav className="hidden md:flex items-center gap-8 text-xs font-mono uppercase tracking-wider text-text-muted">
@@ -214,7 +216,7 @@ export default function LandingPage() {
             </Link>
             <Link
               href="/register"
-              className="bg-accent hover:bg-accent-hover text-white text-xs font-mono uppercase tracking-wider px-4 py-2.5 rounded-badge transition-colors flex items-center gap-1.5"
+              className="neon-btn bg-accent hover:bg-accent-hover text-white text-xs font-mono uppercase tracking-wider px-4 py-2.5 rounded-badge transition-colors flex items-center gap-1.5"
             >
               <span>Start creating</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -225,7 +227,7 @@ export default function LandingPage() {
 
       {/* HERO + PROMPT COMPOSER */}
       <section className="max-w-7xl mx-auto px-6 pt-20 pb-16 lg:pt-28 w-full">
-        <div className="max-w-3xl mx-auto text-center space-y-6">
+        <div className="max-w-3xl mx-auto text-center space-y-6" data-reveal="up">
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-surface border border-border-custom rounded-badge text-[10px] font-mono text-accent uppercase tracking-widest">
             <Sparkles className="w-3.5 h-3.5" />
             <span>Story &amp; faceless video studio</span>
@@ -246,7 +248,7 @@ export default function LandingPage() {
         </div>
 
         {/* Prompt composer */}
-        <div className="max-w-3xl mx-auto mt-10">
+        <div className="max-w-3xl mx-auto mt-10" data-reveal="up">
           <div className="bg-surface border border-border-custom rounded-card p-4 md:p-5 space-y-4 focus-within:border-accent/60 transition-colors">
             <textarea
               value={idea}
@@ -266,7 +268,7 @@ export default function LandingPage() {
               <button
                 type="button"
                 onClick={startCreating}
-                className="bg-accent hover:bg-accent-hover text-white text-xs font-mono uppercase tracking-wider px-5 py-3 rounded-badge transition-colors flex items-center gap-2 cursor-pointer"
+                className="neon-btn bg-accent hover:bg-accent-hover text-white text-xs font-mono uppercase tracking-wider px-5 py-3 rounded-badge transition-colors flex items-center gap-2 cursor-pointer"
               >
                 <span>Create</span>
                 <ArrowRight className="w-4 h-4" />
@@ -293,8 +295,8 @@ export default function LandingPage() {
       {/* CAPABILITIES */}
       <section className="border-t border-border-custom bg-surface/20 py-24">
         <div className="max-w-7xl mx-auto px-6 space-y-20">
-          <div className="max-w-xl space-y-3">
-            <span className="font-mono text-xs text-accent uppercase tracking-widest font-semibold block">
+          <div className="max-w-xl space-y-3" data-reveal="left">
+            <span className="neon-label font-mono text-xs text-accent uppercase tracking-widest font-semibold block">
               What it does
             </span>
             <h2 className="font-display text-3xl font-bold text-text-primary">
@@ -315,7 +317,7 @@ export default function LandingPage() {
                 key={cap.title}
                 className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center"
               >
-                <div className={`space-y-5 ${flip ? 'lg:order-2' : ''}`}>
+                <div className={`space-y-5 ${flip ? 'lg:order-2' : ''}`} data-reveal={flip ? 'right' : 'left'}>
                   <div className="w-11 h-11 rounded-badge bg-accent/5 border border-accent/10 flex items-center justify-center">
                     <Icon className="w-5 h-5 text-accent" />
                   </div>
@@ -330,8 +332,8 @@ export default function LandingPage() {
                     ))}
                   </ul>
                 </div>
-                <div className={`${flip ? 'lg:order-1' : ''}`}>
-                  <div className="bg-surface border border-border-custom rounded-card p-6 md:p-8 space-y-4">
+                <div className={`${flip ? 'lg:order-1' : ''}`} data-reveal={flip ? 'left' : 'right'}>
+                  <div className="neon-card bg-surface border border-border-custom rounded-card p-6 md:p-8 space-y-4">
                     <div className="flex items-center justify-between border-b border-border-custom pb-3">
                       <span className="text-[10px] font-mono uppercase tracking-wider text-text-muted">
                         Step {idx + 1} of the pipeline
@@ -365,8 +367,8 @@ export default function LandingPage() {
       {/* TEMPLATES */}
       <section id="templates" className="border-t border-border-custom py-24">
         <div className="max-w-7xl mx-auto px-6 space-y-14">
-          <div className="max-w-xl space-y-3">
-            <span className="font-mono text-xs text-accent uppercase tracking-widest font-semibold block">
+          <div className="max-w-xl space-y-3" data-reveal="left">
+            <span className="neon-label font-mono text-xs text-accent uppercase tracking-widest font-semibold block">
               Templates
             </span>
             <h2 className="font-display text-3xl font-bold text-text-primary">
@@ -379,10 +381,11 @@ export default function LandingPage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {TEMPLATES.map((template) => (
+            {TEMPLATES.map((template, tIdx) => (
               <div
                 key={template.slug}
-                className="group bg-surface border border-border-custom rounded-card overflow-hidden flex flex-col hover:border-accent/50 transition-colors"
+                data-reveal={tIdx % 2 === 0 ? 'left' : 'right'}
+                className="neon-card group bg-surface border border-border-custom rounded-card overflow-hidden flex flex-col hover:border-accent/50 transition-colors"
               >
                 <div className={`h-28 bg-gradient-to-br ${template.gradient} relative`}>
                   <span className="absolute bottom-3 left-4 text-[10px] font-mono uppercase tracking-wider text-white/90 bg-black/30 px-2 py-1 rounded-badge">
@@ -413,8 +416,8 @@ export default function LandingPage() {
       {/* STUDIOS */}
       <section id="studios" className="border-t border-border-custom bg-surface/20 py-24">
         <div className="max-w-7xl mx-auto px-6 space-y-14">
-          <div className="max-w-xl space-y-3">
-            <span className="font-mono text-xs text-accent uppercase tracking-widest font-semibold block">
+          <div className="max-w-xl space-y-3" data-reveal="left">
+            <span className="neon-label font-mono text-xs text-accent uppercase tracking-widest font-semibold block">
               The studios
             </span>
             <h2 className="font-display text-3xl font-bold text-text-primary">
@@ -427,13 +430,14 @@ export default function LandingPage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {STUDIOS.map((studio) => {
+            {STUDIOS.map((studio, sIdx) => {
               const Icon = studio.icon;
               return (
                 <Link
                   key={studio.href}
                   href={studio.href}
-                  className="group bg-surface border border-border-custom p-6 rounded-card space-y-4 hover:border-accent/50 transition-colors flex flex-col"
+                  data-reveal={sIdx % 2 === 0 ? 'left' : 'right'}
+                  className="neon-card group bg-surface border border-border-custom p-6 rounded-card space-y-4 hover:border-accent/50 transition-colors flex flex-col"
                 >
                   <div className="w-10 h-10 rounded-badge bg-accent/5 border border-accent/10 flex items-center justify-center">
                     <Icon className="w-5 h-5 text-accent" />
@@ -458,8 +462,8 @@ export default function LandingPage() {
       {/* HOW IT WORKS */}
       <section id="how-it-works" className="border-t border-border-custom py-24">
         <div className="max-w-7xl mx-auto px-6 space-y-14">
-          <div className="max-w-xl space-y-3">
-            <span className="font-mono text-xs text-accent uppercase tracking-widest font-semibold block">
+          <div className="max-w-xl space-y-3" data-reveal="left">
+            <span className="neon-label font-mono text-xs text-accent uppercase tracking-widest font-semibold block">
               How it works
             </span>
             <h2 className="font-display text-3xl font-bold text-text-primary">
@@ -469,7 +473,7 @@ export default function LandingPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {STEPS.map((step, idx) => (
-              <div key={step.title} className="bg-surface border border-border-custom rounded-card p-6 space-y-4">
+              <div key={step.title} data-reveal={idx % 2 === 0 ? 'left' : 'right'} className="neon-card bg-surface border border-border-custom rounded-card p-6 space-y-4">
                 <span className="font-display text-4xl font-bold text-accent/80">
                   {String(idx + 1).padStart(2, '0')}
                 </span>
@@ -479,7 +483,7 @@ export default function LandingPage() {
             ))}
           </div>
 
-          <div className="bg-surface border border-border-custom rounded-card p-8 md:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div className="bg-surface border border-border-custom rounded-card p-8 md:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6" data-reveal="up">
             <div className="space-y-2">
               <h3 className="font-display text-2xl font-bold text-text-primary">
                 Your first story is one sentence away
@@ -491,7 +495,7 @@ export default function LandingPage() {
             </div>
             <Link
               href="/register"
-              className="bg-accent hover:bg-accent-hover text-white text-xs font-mono uppercase tracking-wider px-6 py-3.5 rounded-badge transition-colors flex items-center gap-2 shrink-0"
+              className="neon-btn bg-accent hover:bg-accent-hover text-white text-xs font-mono uppercase tracking-wider px-6 py-3.5 rounded-badge transition-colors flex items-center gap-2 shrink-0"
             >
               <span>Start creating</span>
               <ArrowRight className="w-4 h-4" />
@@ -503,8 +507,8 @@ export default function LandingPage() {
       {/* FAQ */}
       <section className="border-t border-border-custom bg-surface/20 py-24">
         <div className="max-w-3xl mx-auto px-6 space-y-10">
-          <div className="space-y-3 text-center">
-            <span className="font-mono text-xs text-accent uppercase tracking-widest font-semibold block">
+          <div className="space-y-3 text-center" data-reveal="up">
+            <span className="neon-label font-mono text-xs text-accent uppercase tracking-widest font-semibold block">
               Questions
             </span>
             <h2 className="font-display text-3xl font-bold text-text-primary">
@@ -516,7 +520,7 @@ export default function LandingPage() {
             {FAQS.map((faq, idx) => {
               const open = openFaq === idx;
               return (
-                <div key={faq.q} className="bg-surface border border-border-custom rounded-card overflow-hidden">
+                <div key={faq.q} data-reveal={idx % 2 === 0 ? 'left' : 'right'} className="bg-surface border border-border-custom rounded-card overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setOpenFaq(open ? null : idx)}

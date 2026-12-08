@@ -93,3 +93,140 @@ button:active:not(:disabled), .btn-animate:active:not(:disabled) {
   transform: translateY(0.5px);
 }
 
+/* ===== Zreela marketing FX (2026-12-08) =====
+   Animated logo, scroll reveal, neon accents and a glowing page
+   background for the public marketing surfaces. All effects are
+   CSS-only and respect prefers-reduced-motion. */
+
+/* -- Header logo: soft violet glow pulse -- */
+.logo-animated {
+  filter:
+    drop-shadow(0 0 5px rgba(138, 45, 255, 0.45))
+    drop-shadow(0 0 16px rgba(106, 0, 255, 0.28));
+  animation: logo-glow-pulse 4.6s ease-in-out infinite;
+}
+@keyframes logo-glow-pulse {
+  0%, 100% {
+    filter:
+      drop-shadow(0 0 4px rgba(138, 45, 255, 0.35))
+      drop-shadow(0 0 12px rgba(106, 0, 255, 0.20));
+  }
+  50% {
+    filter:
+      drop-shadow(0 0 8px rgba(138, 45, 255, 0.65))
+      drop-shadow(0 0 26px rgba(106, 0, 255, 0.40));
+  }
+}
+
+/* -- Header logo: periodic shine sweep, masked to the logo silhouette -- */
+.logo-shine {
+  position: relative;
+}
+.logo-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 32%,
+    rgba(255, 255, 255, 0.30) 50%,
+    transparent 68%
+  );
+  -webkit-mask: url('/brand/zreela-lockup-plain.png') center / contain no-repeat;
+  mask: url('/brand/zreela-lockup-plain.png') center / contain no-repeat;
+  transform: translateX(-130%);
+  animation: logo-shine-sweep 5.5s ease-in-out infinite;
+}
+@keyframes logo-shine-sweep {
+  0%, 55% { transform: translateX(-130%); }
+  85%, 100% { transform: translateX(130%); }
+}
+
+/* -- Scroll reveal --
+   The hidden state (.rv-init) is added by JS only (see
+   components/ScrollReveal.tsx), so content is never hidden when JS
+   is unavailable. Revealed elements stay revealed. */
+.rv-init {
+  opacity: 0;
+  transition:
+    opacity 0.85s ease,
+    transform 0.85s cubic-bezier(0.22, 0.61, 0.36, 1);
+  will-change: opacity, transform;
+}
+.rv-init[data-reveal="left"] { transform: translateX(-52px); }
+.rv-init[data-reveal="right"] { transform: translateX(52px); }
+.rv-init[data-reveal="up"] { transform: translateY(34px); }
+.rv-init.rv-in {
+  opacity: 1;
+  transform: translate(0, 0);
+}
+
+/* -- Neon accents (brand purples #6A00FF / #8A2DFF / #B79AF6) -- */
+.neon-label {
+  text-shadow:
+    0 0 10px rgba(138, 45, 255, 0.75),
+    0 0 26px rgba(106, 0, 255, 0.45);
+}
+.neon-btn {
+  box-shadow:
+    0 0 14px rgba(106, 0, 255, 0.45),
+    0 0 34px rgba(106, 0, 255, 0.22),
+    inset 0 0 8px rgba(183, 154, 246, 0.35);
+}
+.neon-btn:hover,
+button.neon-btn:hover:not(:disabled) {
+  box-shadow:
+    0 0 20px rgba(138, 45, 255, 0.65),
+    0 0 48px rgba(106, 0, 255, 0.35),
+    inset 0 0 10px rgba(183, 154, 246, 0.50);
+}
+.neon-card {
+  transition:
+    border-color 0.3s ease,
+    box-shadow 0.35s ease;
+}
+.neon-card:hover {
+  box-shadow:
+    0 0 0 1px rgba(138, 45, 255, 0.35),
+    0 0 24px rgba(106, 0, 255, 0.28),
+    0 8px 32px rgba(106, 0, 255, 0.18);
+}
+
+/* -- Glowing page background: layered violet orbs, slow drift.
+   A fixed layer behind the page content; the gradients are soft by
+   construction (no blur filters), and only the transform animates. -- */
+.glow-bg {
+  position: relative;
+  isolation: isolate;
+}
+.glow-bg::before {
+  content: "";
+  position: fixed;
+  inset: -12%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(620px 420px at 12% 8%, rgba(106, 0, 255, 0.17), transparent 62%),
+    radial-gradient(720px 520px at 88% 18%, rgba(138, 45, 255, 0.13), transparent 62%),
+    radial-gradient(900px 640px at 50% 95%, rgba(106, 0, 255, 0.11), transparent 65%),
+    radial-gradient(420px 300px at 78% 72%, rgba(183, 154, 246, 0.07), transparent 60%);
+  animation: glow-drift 20s ease-in-out infinite alternate;
+}
+@keyframes glow-drift {
+  from { transform: translate3d(-1.6%, -1%, 0) scale(1); }
+  to { transform: translate3d(1.6%, 1.6%, 0) scale(1.05); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-animated { animation: none; }
+  .logo-shine::after { animation: none; display: none; }
+  .glow-bg::before { animation: none; }
+  .rv-init {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+

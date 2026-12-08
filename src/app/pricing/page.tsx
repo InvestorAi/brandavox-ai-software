@@ -23,6 +23,7 @@ export const metadata: Metadata = {
 import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react';
 import { PRODUCT } from '@/lib/brand';
 import { PLANS, formatNgn, type PlanTier } from '@/config/pricing';
+import ScrollReveal from '@/components/ScrollReveal';
 
 const FEATURE_ROWS: { key: keyof PlanTier['features']; label: string }[] = [
   { key: 'storyArchitect', label: 'Story scripts & scene breakdowns' },
@@ -39,7 +40,8 @@ const formatCredits = (n: number): string =>
 
 export default function PricingPage() {
   return (
-    <div className="min-h-screen bg-background text-text-primary flex flex-col font-sans selection:bg-accent selection:text-white">
+    <div className="glow-bg min-h-screen bg-background text-text-primary flex flex-col font-sans selection:bg-accent selection:text-white">
+      <ScrollReveal />
       {/* NAV */}
       <header className="border-b border-border-custom bg-background/80 backdrop-blur-sm sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
@@ -51,13 +53,13 @@ export default function PricingPage() {
             <span>Back to home</span>
           </Link>
 
-          <div className="flex items-center gap-2">
-            <img src="/brand/zreela-lockup-plain.png" alt="Zreela" className="h-8 w-auto" />
+          <div className="logo-shine flex items-center gap-2">
+            <img src="/brand/zreela-lockup-plain.png" alt="Zreela" className="logo-animated h-8 w-auto" />
           </div>
 
           <Link
             href="/register"
-            className="bg-accent hover:bg-accent-hover text-white text-xs font-mono uppercase tracking-wider px-4 py-2.5 rounded-badge transition-colors flex items-center gap-1.5"
+            className="neon-btn bg-accent hover:bg-accent-hover text-white text-xs font-mono uppercase tracking-wider px-4 py-2.5 rounded-badge transition-colors flex items-center gap-1.5"
           >
             <span>Start creating</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -67,8 +69,8 @@ export default function PricingPage() {
 
       <main className="max-w-7xl mx-auto px-6 py-16 lg:py-20 w-full flex-1 space-y-14">
         {/* Heading */}
-        <div className="max-w-2xl space-y-4">
-          <span className="font-mono text-xs text-accent uppercase tracking-widest font-semibold block">
+        <div className="max-w-2xl space-y-4" data-reveal="left">
+          <span className="neon-label font-mono text-xs text-accent uppercase tracking-widest font-semibold block">
             Pricing
           </span>
           <h1 className="font-display text-4xl font-bold text-text-primary tracking-tight">
@@ -85,10 +87,11 @@ export default function PricingPage() {
 
         {/* Plan cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-          {PLANS.map((plan) => (
+          {PLANS.map((plan, pIdx) => (
             <div
               key={plan.id}
-              className="bg-surface border border-border-custom rounded-card p-7 flex flex-col space-y-6"
+              data-reveal={pIdx % 3 === 0 ? 'left' : pIdx % 3 === 2 ? 'right' : 'up'}
+              className="neon-card bg-surface border border-border-custom rounded-card p-7 flex flex-col space-y-6"
             >
               <div className="space-y-2">
                 <h2 className="font-display font-bold text-lg text-text-primary">{plan.name}</h2>
@@ -159,7 +162,7 @@ export default function PricingPage() {
           ))}
         </div>
 
-        <p className="text-xs text-text-muted leading-relaxed max-w-2xl">
+        <p className="text-xs text-text-muted leading-relaxed max-w-2xl" data-reveal="up">
           Credits are counted as you work: a finished story video of about 30
           seconds costs roughly 15 credits all-in — the script, the storyboard
           pictures, the AI voice, the motion and the export. On paid plans, unused
