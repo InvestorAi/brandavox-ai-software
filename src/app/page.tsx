@@ -535,14 +535,14 @@ export default function LandingPage() {
             {FAQS.map((faq, idx) => {
               const open = openFaq === idx;
               return (
-                <div key={faq.q} data-reveal={idx % 2 === 0 ? 'left' : 'right'} className="neon-card neon-glow bg-surface border border-border-custom rounded-card overflow-hidden">
+                <div key={faq.q} data-reveal="wipe" className="neon-card neon-glow bg-surface border border-border-custom rounded-card overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setOpenFaq(open ? null : idx)}
                     aria-expanded={open}
                     className="w-full flex items-center justify-between gap-4 px-6 py-4 text-left cursor-pointer"
                   >
-                    <span data-reveal="up" className="font-display font-semibold text-sm text-text-primary">{faq.q}</span>
+                    <span className="font-display font-semibold text-sm text-text-primary">{faq.q}</span>
                     <ChevronDown
                       className={`w-4 h-4 text-accent shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
                     />

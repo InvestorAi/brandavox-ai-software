@@ -248,9 +248,22 @@ button:active:not(:disabled), .btn-animate:active:not(:disabled) {
 .rv-init[data-reveal="left"] { transform: translateX(-52px); }
 .rv-init[data-reveal="right"] { transform: translateX(52px); }
 .rv-init[data-reveal="up"] { transform: translateY(34px); }
+/* FAQ exception: wipe-up — the item rises while a clip wipe unveils
+   it bottom-to-top (the visible region's top edge travels upward). */
+.rv-init[data-reveal="wipe"] {
+  transform: translateY(34px);
+  clip-path: inset(100% 0 0 0);
+  transition:
+    opacity 0.85s ease,
+    transform 0.85s cubic-bezier(0.22, 0.61, 0.36, 1),
+    clip-path 0.85s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
 .rv-init.rv-in {
   opacity: 1;
   transform: translate(0, 0);
+}
+.rv-init[data-reveal="wipe"].rv-in {
+  clip-path: inset(0 0 0 0);
 }
 
 /* -- Neon accents (brand purples #6A00FF / #8A2DFF / #B79AF6) -- */

@@ -30,7 +30,11 @@ export default function ScrollReveal() {
       const index = parent ? (seen.get(parent) ?? 0) : 0;
       if (parent) seen.set(parent, index + 1);
       if (!el.hasAttribute('data-reveal-sync')) {
-        el.style.transitionDelay = `${Math.min(index * 80, 400)}ms`;
+        // Wipe items (the FAQ list) cascade more slowly so they read
+        // as a sequence arriving down the list.
+        const step = el.dataset.reveal === 'wipe' ? 150 : 80;
+        const cap = el.dataset.reveal === 'wipe' ? 750 : 400;
+        el.style.transitionDelay = `${Math.min(index * step, cap)}ms`;
       }
       el.classList.add('rv-init');
     });
