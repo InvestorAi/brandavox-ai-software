@@ -20,10 +20,11 @@ export const metadata: Metadata = {
     url: '/pricing',
   },
 };
-import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react';
+import { ArrowRight, Check, X } from 'lucide-react';
 import { PRODUCT } from '@/lib/brand';
 import { PLANS, formatNgn, type PlanTier } from '@/config/pricing';
 import ScrollReveal from '@/components/ScrollReveal';
+import ThemeToggle from '@/components/ThemeToggle';
 
 const FEATURE_ROWS: { key: keyof PlanTier['features']; label: string }[] = [
   { key: 'storyArchitect', label: 'Story scripts & scene breakdowns' },
@@ -45,25 +46,33 @@ export default function PricingPage() {
       {/* NAV */}
       <header className="border-b border-border-custom bg-background/80 backdrop-blur-sm sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-          <Link
-            href="/"
-            className="flex items-center gap-2 font-mono text-xs text-text-muted hover:text-text-primary transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to home</span>
+          <Link href="/" className="logo-shine logo-chip flex items-center gap-3">
+            <img src="/brand/zreela-lockup-plain.png" alt="Zreela" className="logo-animated h-10 w-auto" />
           </Link>
 
-          <div className="logo-shine flex items-center gap-2">
-            <img src="/brand/zreela-lockup-plain.png" alt="Zreela" className="logo-animated h-8 w-auto" />
+          <nav className="hidden md:flex items-center gap-8 text-xs font-mono uppercase tracking-wider text-text-muted">
+            <Link href="/#studios" className="nav-link">Studios</Link>
+            <Link href="/#how-it-works" className="nav-link">How it works</Link>
+            <Link href="/#templates" className="nav-link">Templates</Link>
+            <Link href="/pricing" className="nav-link is-active" aria-current="page">Pricing</Link>
+          </nav>
+
+          <div className="flex items-center gap-3">
+            <ThemeToggle />
+            <Link
+              href="/login"
+              className="nav-link text-xs font-mono uppercase tracking-wider text-text-primary px-4 py-2"
+            >
+              Sign in
+            </Link>
+            <Link
+              href="/register"
+              className="neon-btn bg-accent hover:bg-accent-hover text-white text-xs font-mono uppercase tracking-wider px-4 py-2.5 rounded-badge transition-colors flex items-center gap-1.5"
+            >
+              <span>Start creating</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
           </div>
-
-          <Link
-            href="/register"
-            className="neon-btn bg-accent hover:bg-accent-hover text-white text-xs font-mono uppercase tracking-wider px-4 py-2.5 rounded-badge transition-colors flex items-center gap-1.5"
-          >
-            <span>Start creating</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
         </div>
       </header>
 
@@ -91,14 +100,14 @@ export default function PricingPage() {
             <div
               key={plan.id}
               data-reveal={pIdx % 3 === 0 ? 'left' : pIdx % 3 === 2 ? 'right' : 'up'}
-              className="neon-card bg-surface border border-border-custom rounded-card p-7 flex flex-col space-y-6"
+              className="neon-card neon-glow bg-surface border border-border-custom rounded-card p-7 flex flex-col space-y-6"
             >
-              <div className="space-y-2">
+              <div className="space-y-2" data-reveal="up">
                 <h2 className="font-display font-bold text-lg text-text-primary">{plan.name}</h2>
                 <p className="text-xs text-text-muted leading-relaxed">{plan.blurb}</p>
               </div>
 
-              <div className="pb-5 border-b border-border-custom/60 space-y-1.5">
+              <div className="pb-5 border-b border-border-custom/60 space-y-1.5" data-reveal="up">
                 <div className="flex items-baseline gap-1.5">
                   <span className="font-display text-4xl font-bold text-text-primary">
                     {formatNgn(plan.priceNgnMonthly)}
@@ -113,7 +122,7 @@ export default function PricingPage() {
               </div>
 
               {/* Credit pools */}
-              <div className="space-y-2.5">
+              <div className="space-y-2.5" data-reveal="up">
                 <span className="text-[10px] font-mono uppercase tracking-widest text-text-muted block">
                   Monthly credits
                 </span>
@@ -134,7 +143,7 @@ export default function PricingPage() {
               </div>
 
               {/* Features */}
-              <ul className="space-y-2.5 flex-1">
+              <ul className="space-y-2.5 flex-1" data-reveal="up">
                 {FEATURE_ROWS.map((row) => {
                   const included = plan.features[row.key];
                   return (
@@ -154,6 +163,7 @@ export default function PricingPage() {
 
               <Link
                 href={`/register?plan=${plan.id}`}
+                data-reveal="up"
                 className="w-full font-mono text-xs uppercase tracking-wider py-3 rounded-badge font-semibold text-center transition-colors bg-background hover:bg-surface border border-border-custom text-text-primary hover:border-accent/50"
               >
                 Choose {plan.name}

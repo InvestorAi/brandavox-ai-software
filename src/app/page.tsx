@@ -35,6 +35,7 @@ import ScrollReveal from '@/components/ScrollReveal';
 import TemplatePreviewVideo from '@/components/TemplatePreviewVideo';
 import RotatingPhrase from '@/components/RotatingPhrase';
 import HeroBackgroundVideo from '@/components/HeroBackgroundVideo';
+import ThemeToggle from '@/components/ThemeToggle';
 
 const IDEA_CHIPS: { label: string; prompt: string }[] = [
   {
@@ -199,21 +200,22 @@ export default function LandingPage() {
       {/* NAV */}
       <header className="border-b border-border-custom bg-background/80 backdrop-blur-sm sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-          <Link href="/" className="logo-shine flex items-center gap-3">
+          <Link href="/" className="logo-shine logo-chip flex items-center gap-3">
             <img src="/brand/zreela-lockup-plain.png" alt="Zreela" className="logo-animated h-10 w-auto" />
           </Link>
 
           <nav className="hidden md:flex items-center gap-8 text-xs font-mono uppercase tracking-wider text-text-muted">
-            <a href="#studios" className="hover:text-text-primary transition-colors">Studios</a>
-            <a href="#how-it-works" className="hover:text-text-primary transition-colors">How it works</a>
-            <a href="#templates" className="hover:text-text-primary transition-colors">Templates</a>
-            <Link href="/pricing" className="hover:text-text-primary transition-colors">Pricing</Link>
+            <a href="#studios" className="nav-link">Studios</a>
+            <a href="#how-it-works" className="nav-link">How it works</a>
+            <a href="#templates" className="nav-link">Templates</a>
+            <Link href="/pricing" className="nav-link">Pricing</Link>
           </nav>
 
           <div className="flex items-center gap-3">
+            <ThemeToggle />
             <Link
               href="/login"
-              className="text-xs font-mono uppercase tracking-wider text-text-primary hover:text-accent px-4 py-2 transition-colors"
+              className="nav-link text-xs font-mono uppercase tracking-wider text-text-primary px-4 py-2"
             >
               Sign in
             </Link>
@@ -395,7 +397,7 @@ export default function LandingPage() {
               <div
                 key={template.slug}
                 data-reveal={tIdx % 2 === 0 ? 'left' : 'right'}
-                className="neon-card group bg-surface border border-border-custom rounded-card overflow-hidden flex flex-col hover:border-accent/50 transition-colors"
+                className="neon-card neon-glow group bg-surface border border-border-custom rounded-card overflow-hidden flex flex-col hover:border-accent/50 transition-colors"
               >
                 <div className={`h-28 bg-gradient-to-br ${template.gradient} relative overflow-hidden`}>
                   <TemplatePreviewVideo src={template.video} />
@@ -404,14 +406,15 @@ export default function LandingPage() {
                   </span>
                 </div>
                 <div className="p-6 space-y-3 flex flex-col flex-1">
-                  <h3 className="font-display font-semibold text-base text-text-primary">
+                  <h3 data-reveal="up" className="font-display font-semibold text-base text-text-primary">
                     {template.name}
                   </h3>
-                  <p className="text-xs text-text-muted leading-relaxed flex-1">
+                  <p data-reveal="up" className="text-xs text-text-muted leading-relaxed flex-1">
                     {template.description}
                   </p>
                   <Link
                     href={`/story?template=${template.slug}`}
+                    data-reveal="up"
                     className="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider text-accent hover:text-text-primary transition-colors pt-1"
                   >
                     <span>Recreate</span>
@@ -448,18 +451,18 @@ export default function LandingPage() {
                   key={studio.href}
                   href={studio.href}
                   data-reveal={sIdx % 2 === 0 ? 'left' : 'right'}
-                  className="neon-card group bg-surface border border-border-custom p-6 rounded-card space-y-4 hover:border-accent/50 transition-colors flex flex-col"
+                  className="neon-card neon-glow group bg-surface border border-border-custom p-6 rounded-card space-y-4 hover:border-accent/50 transition-colors flex flex-col"
                 >
-                  <div className="w-10 h-10 rounded-badge bg-accent/5 border border-accent/10 flex items-center justify-center">
+                  <div data-reveal="up" className="w-10 h-10 rounded-badge bg-accent/5 border border-accent/10 flex items-center justify-center">
                     <Icon className="w-5 h-5 text-accent" />
                   </div>
-                  <div className="space-y-1.5 flex-1">
+                  <div data-reveal="up" className="space-y-1.5 flex-1">
                     <h3 className="font-display font-semibold text-sm text-text-primary">
                       {studio.name}
                     </h3>
                     <p className="text-xs text-text-muted leading-relaxed">{studio.description}</p>
                   </div>
-                  <span className="flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider text-text-muted group-hover:text-accent transition-colors">
+                  <span data-reveal="up" className="flex items-center gap-1 text-[10px] font-mono uppercase tracking-wider text-text-muted group-hover:text-accent transition-colors">
                     Open studio
                     <ArrowRight className="w-3 h-3" />
                   </span>
@@ -484,18 +487,18 @@ export default function LandingPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {STEPS.map((step, idx) => (
-              <div key={step.title} data-reveal={idx % 2 === 0 ? 'left' : 'right'} className="neon-card bg-surface border border-border-custom rounded-card p-6 space-y-4">
-                <span className="font-display text-4xl font-bold text-accent/80">
+              <div key={step.title} data-reveal={idx % 2 === 0 ? 'left' : 'right'} className="neon-card neon-glow bg-surface border border-border-custom rounded-card p-6 space-y-4">
+                <span data-reveal="up" className="font-display text-4xl font-bold text-accent/80 block">
                   {String(idx + 1).padStart(2, '0')}
                 </span>
-                <h3 className="font-display font-semibold text-base text-text-primary">{step.title}</h3>
-                <p className="text-xs text-text-muted leading-relaxed">{step.body}</p>
+                <h3 data-reveal="up" className="font-display font-semibold text-base text-text-primary">{step.title}</h3>
+                <p data-reveal="up" className="text-xs text-text-muted leading-relaxed">{step.body}</p>
               </div>
             ))}
           </div>
 
-          <div className="bg-surface border border-border-custom rounded-card p-8 md:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6" data-reveal="up">
-            <div className="space-y-2">
+          <div className="neon-card neon-glow bg-surface border border-border-custom rounded-card p-8 md:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6" data-reveal="up">
+            <div className="space-y-2" data-reveal="up">
               <h3 className="font-display text-2xl font-bold text-text-primary">
                 Your first story is one sentence away
               </h3>
@@ -506,6 +509,7 @@ export default function LandingPage() {
             </div>
             <Link
               href="/register"
+              data-reveal="up"
               className="neon-btn bg-accent hover:bg-accent-hover text-white text-xs font-mono uppercase tracking-wider px-6 py-3.5 rounded-badge transition-colors flex items-center gap-2 shrink-0"
             >
               <span>Start creating</span>
@@ -531,14 +535,14 @@ export default function LandingPage() {
             {FAQS.map((faq, idx) => {
               const open = openFaq === idx;
               return (
-                <div key={faq.q} data-reveal={idx % 2 === 0 ? 'left' : 'right'} className="bg-surface border border-border-custom rounded-card overflow-hidden">
+                <div key={faq.q} data-reveal={idx % 2 === 0 ? 'left' : 'right'} className="neon-card neon-glow bg-surface border border-border-custom rounded-card overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setOpenFaq(open ? null : idx)}
                     aria-expanded={open}
                     className="w-full flex items-center justify-between gap-4 px-6 py-4 text-left cursor-pointer"
                   >
-                    <span className="font-display font-semibold text-sm text-text-primary">{faq.q}</span>
+                    <span data-reveal="up" className="font-display font-semibold text-sm text-text-primary">{faq.q}</span>
                     <ChevronDown
                       className={`w-4 h-4 text-accent shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
                     />
@@ -559,7 +563,7 @@ export default function LandingPage() {
       <footer className="border-t border-border-custom bg-surface py-16 text-xs text-text-muted mt-auto">
         <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-4 gap-12 pb-10">
           <div className="space-y-4">
-            <div className="flex items-center gap-2">
+            <div className="logo-chip">
               <img src="/brand/zreela-lockup-plain.png" alt="Zreela" className="h-8 w-auto" />
             </div>
             <p className="leading-relaxed max-w-xs">
