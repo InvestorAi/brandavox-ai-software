@@ -182,9 +182,9 @@ export default function PricingPage() {
       </main>
 
       {/* FOOTER */}
-      <footer className="border-t border-border-custom bg-surface py-10 text-xs text-text-muted">
+      <footer className="footer-shell border-t border-border-custom bg-surface py-10 text-xs text-text-muted">
         <div className="max-w-7xl mx-auto px-6 flex flex-col sm:flex-row justify-between items-center gap-3 text-[10px] font-mono uppercase tracking-wider">
-          <span>© 2026 {PRODUCT.parentName}. All rights reserved.</span>
+          <span>© 2026 {PRODUCT.name}. All rights reserved.</span>
           <span>
             {PRODUCT.name} — {PRODUCT.parent}
           </span>

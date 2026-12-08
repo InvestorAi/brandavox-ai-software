@@ -400,9 +400,11 @@ button.neon-btn:hover:not(:disabled) {
 
 /* -- Header nav links: neon glow + a gradient underline that sweeps
    in from the left; focus-visible mirrors hover; .is-active is the
-   current page, in the same language. Softer shadows in light mode. -- */
+   current page, in the same language. Softer shadows in light mode.
+   The footer links reuse .nav-link. -- */
 .nav-link {
   position: relative;
+  display: inline-block;
   transition:
     color 0.3s ease,
     text-shadow 0.3s ease;
@@ -457,6 +459,31 @@ button.neon-btn:hover:not(:disabled) {
   text-shadow:
     0 0 8px rgba(138, 45, 255, 0.30),
     0 0 16px rgba(106, 0, 255, 0.20);
+}
+
+/* -- Footer shell: a glowing gradient edge along the footer's top,
+   in the brand purples; softer in light mode. The footer's
+   background glow itself comes from .glow-bg, same as the page. -- */
+.footer-shell {
+  position: relative;
+}
+.footer-shell::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #6a00ff 22%, #8a2dff 50%, #00b6ff 78%, transparent);
+  box-shadow:
+    0 0 14px rgba(138, 45, 255, 0.55),
+    0 0 34px rgba(106, 0, 255, 0.30);
+  pointer-events: none;
+}
+[data-theme="light"] .footer-shell::after {
+  box-shadow:
+    0 0 10px rgba(138, 45, 255, 0.35),
+    0 0 22px rgba(106, 0, 255, 0.20);
 }
 
 /* -- Glowing page background: layered violet orbs, slow drift.

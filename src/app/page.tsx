@@ -560,11 +560,11 @@ export default function LandingPage() {
       </section>
 
       {/* FOOTER */}
-      <footer className="border-t border-border-custom bg-surface py-16 text-xs text-text-muted mt-auto">
+      <footer className="footer-shell glow-bg border-t border-border-custom bg-surface py-16 text-xs text-text-muted mt-auto">
         <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-4 gap-12 pb-10">
           <div className="space-y-4">
-            <div className="logo-chip">
-              <img src="/brand/zreela-lockup-plain.png" alt="Zreela" className="h-8 w-auto" />
+            <div className="logo-chip logo-shine">
+              <img src="/brand/zreela-lockup-plain.png" alt="Zreela" className="logo-animated h-8 w-auto" />
             </div>
             <p className="leading-relaxed max-w-xs">
               {PRODUCT.tagline}
@@ -575,10 +575,10 @@ export default function LandingPage() {
           <div className="space-y-3 font-mono">
             <span className="text-[10px] text-text-primary uppercase tracking-widest font-bold block">Product</span>
             <ul className="space-y-2">
-              <li><a href="#templates" className="hover:text-text-primary transition-colors">Templates</a></li>
-              <li><a href="#how-it-works" className="hover:text-text-primary transition-colors">How it works</a></li>
-              <li><Link href="/pricing" className="hover:text-text-primary transition-colors">Pricing</Link></li>
-              <li><Link href="/register" className="hover:text-text-primary transition-colors">Start creating</Link></li>
+              <li><a href="#templates" className="nav-link">Templates</a></li>
+              <li><a href="#how-it-works" className="nav-link">How it works</a></li>
+              <li><Link href="/pricing" className="nav-link">Pricing</Link></li>
+              <li><Link href="/register" className="nav-link">Start creating</Link></li>
             </ul>
           </div>
 
@@ -587,7 +587,7 @@ export default function LandingPage() {
             <ul className="space-y-2">
               {STUDIOS.slice(0, 5).map((studio) => (
                 <li key={studio.href}>
-                  <Link href={studio.href} className="hover:text-text-primary transition-colors">
+                  <Link href={studio.href} className="nav-link">
                     {studio.name}
                   </Link>
                 </li>
@@ -598,16 +598,15 @@ export default function LandingPage() {
           <div className="space-y-3 font-mono">
             <span className="text-[10px] text-text-primary uppercase tracking-widest font-bold block">Company</span>
             <ul className="space-y-2">
-              <li><Link href="/about" className="hover:text-text-primary transition-colors">About</Link></li>
-              <li><Link href="/privacy" className="hover:text-text-primary transition-colors">Privacy</Link></li>
-              <li><Link href="/terms" className="hover:text-text-primary transition-colors">Terms</Link></li>
+              <li><Link href="/about" className="nav-link">About</Link></li>
+              <li><Link href="/privacy" className="nav-link">Privacy</Link></li>
+              <li><Link href="/terms" className="nav-link">Terms</Link></li>
             </ul>
           </div>
         </div>
 
-        <div className="max-w-7xl mx-auto px-6 pt-8 border-t border-border-custom/50 flex flex-col sm:flex-row justify-between items-center gap-3 text-[10px] font-mono uppercase tracking-wider">
-          <span>© 2026 {PRODUCT.parentName}. All rights reserved.</span>
-          <span>{PRODUCT.parent}</span>
+        <div className="max-w-7xl mx-auto px-6 pt-8 border-t border-border-custom/50 flex justify-center text-center text-[10px] font-mono uppercase tracking-wider">
+          <span>© 2026 {PRODUCT.name}. All rights reserved.</span>
         </div>
       </footer>
     </div>
