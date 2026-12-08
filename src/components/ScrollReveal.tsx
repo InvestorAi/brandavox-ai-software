@@ -7,6 +7,10 @@
 // IntersectionObserver adds .rv-in as each element enters the viewport.
 // If JS fails, the observer is unavailable, or the visitor prefers reduced
 // motion, nothing is ever hidden and the page reads normally.
+//
+// Elements that must move as a pair (a card and its text, the hero pair)
+// carry data-reveal-sync: they skip the sibling stagger so both start at
+// the same moment with the same duration and easing.
 
 import { useEffect } from 'react';
 
@@ -25,7 +29,9 @@ export default function ScrollReveal() {
       const parent = el.parentElement;
       const index = parent ? (seen.get(parent) ?? 0) : 0;
       if (parent) seen.set(parent, index + 1);
-      el.style.transitionDelay = `${Math.min(index * 80, 400)}ms`;
+      if (!el.hasAttribute('data-reveal-sync')) {
+        el.style.transitionDelay = `${Math.min(index * 80, 400)}ms`;
+      }
       el.classList.add('rv-init');
     });
 

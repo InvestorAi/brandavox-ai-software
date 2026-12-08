@@ -194,6 +194,17 @@ button.neon-btn:hover:not(:disabled) {
     0 8px 32px rgba(106, 0, 255, 0.18);
 }
 
+/* Persistent neon halo around the pipeline/capability cards and the
+   hero prompt card — always on, not hover-only. Static (no animation),
+   so it is unaffected by reduced-motion preferences. */
+.neon-glow {
+  border-color: rgba(138, 45, 255, 0.45);
+  box-shadow:
+    0 0 0 1px rgba(138, 45, 255, 0.22),
+    0 0 22px rgba(138, 45, 255, 0.32),
+    0 0 58px rgba(106, 0, 255, 0.20);
+}
+
 /* -- Glowing page background: layered violet orbs, slow drift.
    A fixed layer behind the page content; the gradients are soft by
    construction (no blur filters), and only the transform animates. -- */
