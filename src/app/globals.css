@@ -248,22 +248,25 @@ button:active:not(:disabled), .btn-animate:active:not(:disabled) {
 .rv-init[data-reveal="left"] { transform: translateX(-52px); }
 .rv-init[data-reveal="right"] { transform: translateX(52px); }
 .rv-init[data-reveal="up"] { transform: translateY(34px); }
-/* FAQ exception: wipe-up — the item rises while a clip wipe unveils
-   it bottom-to-top (the visible region's top edge travels upward). */
+/* Wipe-up (FAQ list, studio cards, step cards, CTA band): the item
+   rises while a clip wipe unveils it bottom-to-top. The clip lives ONLY
+   in the reveal keyframes, never in the hidden state: an element whose
+   own clip-path fully clips it has an empty intersection rectangle, so
+   IntersectionObserver reports it as never intersecting and the reveal
+   can never fire (this stranded the FAQ invisible — fixed 2026-12-08). */
 .rv-init[data-reveal="wipe"] {
   transform: translateY(34px);
-  clip-path: inset(100% 0 0 0);
-  transition:
-    opacity 0.85s ease,
-    transform 0.85s cubic-bezier(0.22, 0.61, 0.36, 1),
-    clip-path 0.85s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.rv-init[data-reveal="wipe"].rv-in {
+  animation: rv-wipe-in 0.85s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+@keyframes rv-wipe-in {
+  from { clip-path: inset(100% 0 0 0); }
+  to { clip-path: inset(0 0 0 0); }
 }
 .rv-init.rv-in {
   opacity: 1;
   transform: translate(0, 0);
-}
-.rv-init[data-reveal="wipe"].rv-in {
-  clip-path: inset(0 0 0 0);
 }
 
 /* -- Neon accents (brand purples #6A00FF / #8A2DFF / #B79AF6) -- */
@@ -518,7 +521,9 @@ button.neon-btn:hover:not(:disabled) {
   .rv-init {
     opacity: 1 !important;
     transform: none !important;
+    clip-path: none !important;
     transition: none !important;
+    animation: none !important;
   }
   .rotator-phrase {
     transition: none;

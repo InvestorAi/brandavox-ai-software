@@ -444,13 +444,13 @@ export default function LandingPage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {STUDIOS.map((studio, sIdx) => {
+            {STUDIOS.map((studio) => {
               const Icon = studio.icon;
               return (
                 <Link
                   key={studio.href}
                   href={studio.href}
-                  data-reveal={sIdx % 2 === 0 ? 'left' : 'right'}
+                  data-reveal="wipe"
                   className="neon-card neon-glow group bg-surface border border-border-custom p-6 rounded-card space-y-4 hover:border-accent/50 transition-colors flex flex-col"
                 >
                   <div data-reveal="up" className="w-10 h-10 rounded-badge bg-accent/5 border border-accent/10 flex items-center justify-center">
@@ -487,7 +487,7 @@ export default function LandingPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {STEPS.map((step, idx) => (
-              <div key={step.title} data-reveal={idx % 2 === 0 ? 'left' : 'right'} className="neon-card neon-glow bg-surface border border-border-custom rounded-card p-6 space-y-4">
+              <div key={step.title} data-reveal="wipe" className="neon-card neon-glow bg-surface border border-border-custom rounded-card p-6 space-y-4">
                 <span data-reveal="up" className="font-display text-4xl font-bold text-accent/80 block">
                   {String(idx + 1).padStart(2, '0')}
                 </span>
@@ -497,7 +497,7 @@ export default function LandingPage() {
             ))}
           </div>
 
-          <div className="neon-card neon-glow bg-surface border border-border-custom rounded-card p-8 md:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6" data-reveal="up">
+          <div className="neon-card neon-glow bg-surface border border-border-custom rounded-card p-8 md:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6" data-reveal="wipe">
             <div className="space-y-2" data-reveal="up">
               <h3 className="font-display text-2xl font-bold text-text-primary">
                 Your first story is one sentence away
