@@ -100,7 +100,9 @@ export default function LoginPage() {
         
         {/* Top Header */}
         <div className="relative flex items-center gap-3">
-          <img src="/brand/zreela-lockup.png" alt="Zreela — Write. Create. Post." className="logo-animated w-72 max-w-full h-auto" />
+          <span className="logo-chip logo-chip-lg">
+            <img src="/brand/zreela-lockup.png" alt="Zreela — Write. Create. Post." className="logo-animated w-72 max-w-full h-auto" />
+          </span>
         </div>
 
         {/* Brand Core Message */}
@@ -125,7 +127,9 @@ export default function LoginPage() {
       <div className="w-full lg:w-2/5 flex flex-col justify-center px-6 md:px-16 lg:px-24">
         {/* Mobile Header (Visible only on small screens) */}
         <div className="lg:hidden flex items-center gap-3 mb-12">
-          <img src="/brand/zreela-lockup-plain.png" alt="Zreela" className="h-9 w-auto" />
+          <span className="logo-chip">
+            <img src="/brand/zreela-lockup-plain.png" alt="Zreela" className="h-9 w-auto" />
+          </span>
         </div>
 
         <div className="w-full max-w-md mx-auto">

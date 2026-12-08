@@ -40,14 +40,20 @@ export const viewport: Viewport = {
   ],
 };
 
+// Pre-paint theme script: applies the visitor's stored theme (or their
+// system preference) to <html data-theme> before anything renders, so
+// there is no flash of the wrong theme. Dark is the default.
+const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem('zreela-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';}document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='dark';}})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="h-full dark antialiased">
+    <html lang="en" className="h-full dark antialiased" suppressHydrationWarning>
       <body className="min-h-full flex flex-col bg-background text-text-primary">
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {children}
       </body>
     </html>

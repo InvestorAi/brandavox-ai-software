@@ -48,6 +48,96 @@
   --accent-hover: #8a2dff;
 }
 
+/* ===== Site light theme (data-theme="light" on <html>) =====
+   Set pre-paint by the inline script in the root layout (stored
+   choice in localStorage 'zreela-theme', else prefers-color-scheme;
+   dark is the default). Only the token values change — every surface
+   built on the tokens follows. Brand purples stay the accent. */
+[data-theme="light"] {
+  --background: #f8faff;
+  --surface: #ffffff;
+  --container: #ffffff;
+  --border-custom: rgba(13, 27, 62, 0.12);
+  --text-primary: #0d1b3e;
+  --text-muted: #51617f;
+  --accent: #6a00ff;
+  --accent-hover: #8a2dff;
+}
+
+/* Neon/glow effects, softened for light surfaces. */
+[data-theme="light"] .neon-glow {
+  border-color: rgba(138, 45, 255, 0.35);
+  box-shadow:
+    0 0 0 1px rgba(138, 45, 255, 0.14),
+    0 0 18px rgba(138, 45, 255, 0.16),
+    0 0 44px rgba(106, 0, 255, 0.10);
+}
+[data-theme="light"] .neon-btn {
+  box-shadow:
+    0 0 10px rgba(106, 0, 255, 0.25),
+    0 0 24px rgba(106, 0, 255, 0.12),
+    inset 0 0 6px rgba(183, 154, 246, 0.25);
+}
+[data-theme="light"] .neon-btn:hover,
+button.neon-btn:hover:not(:disabled) {
+  box-shadow:
+    0 0 16px rgba(138, 45, 255, 0.35),
+    0 0 36px rgba(106, 0, 255, 0.18),
+    inset 0 0 8px rgba(183, 154, 246, 0.35);
+}
+[data-theme="light"] .neon-label {
+  text-shadow:
+    0 0 8px rgba(138, 45, 255, 0.35),
+    0 0 20px rgba(106, 0, 255, 0.20);
+}
+[data-theme="light"] .neon-card:hover {
+  box-shadow:
+    0 0 0 1px rgba(138, 45, 255, 0.22),
+    0 0 18px rgba(106, 0, 255, 0.14),
+    0 8px 26px rgba(106, 0, 255, 0.10);
+}
+[data-theme="light"] .glow-bg::before {
+  opacity: 0.5;
+}
+
+/* Theme toggle icons: CSS shows the one matching the active theme
+   (sun in dark mode — click for light; moon in light mode). */
+.theme-icon-moon {
+  display: none;
+}
+[data-theme="light"] .theme-icon-moon {
+  display: block;
+}
+[data-theme="light"] .theme-icon-sun {
+  display: none;
+}
+
+/* The logo artwork is never recoloured: in light mode it sits on a
+   small dark chip so the white wordmark stays legible. */
+.logo-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 12px;
+}
+[data-theme="light"] .logo-chip {
+  background: #0a0618;
+  padding: 6px 12px;
+  box-shadow: 0 6px 20px rgba(10, 6, 24, 0.22);
+}
+[data-theme="light"] .logo-chip-lg {
+  padding: 16px 22px;
+}
+
+/* The register card's hard-coded dark neumorphism flips to its light
+   counterpart under the light theme. */
+[data-theme="light"] .neumorphism-card-dark {
+  background: #ffffff;
+  border-color: rgba(13, 27, 62, 0.10);
+  box-shadow:
+    -6px -6px 12px rgba(255, 255, 255, 0.9),
+    6px 6px 16px rgba(13, 27, 62, 0.10);
+}
+
 body {
   background-color: var(--background);
   color: var(--text-primary);
@@ -293,6 +383,67 @@ button.neon-btn:hover:not(:disabled) {
 .rotator-phrase.is-active {
   opacity: 1;
   transform: translateY(0);
+}
+
+/* -- Header nav links: neon glow + a gradient underline that sweeps
+   in from the left; focus-visible mirrors hover; .is-active is the
+   current page, in the same language. Softer shadows in light mode. -- */
+.nav-link {
+  position: relative;
+  transition:
+    color 0.3s ease,
+    text-shadow 0.3s ease;
+}
+.nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #6a00ff, #8a2dff, #b79af6);
+  box-shadow: 0 0 8px rgba(138, 45, 255, 0.55);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.35s ease;
+}
+.nav-link:hover,
+.nav-link:focus-visible {
+  color: var(--text-primary);
+  text-shadow:
+    0 0 10px rgba(138, 45, 255, 0.65),
+    0 0 24px rgba(106, 0, 255, 0.40);
+}
+.nav-link:hover::after,
+.nav-link:focus-visible::after,
+.nav-link.is-active::after {
+  transform: scaleX(1);
+}
+.nav-link:focus-visible {
+  outline: none;
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px rgba(138, 45, 255, 0.45);
+}
+.nav-link.is-active {
+  color: var(--text-primary);
+  text-shadow:
+    0 0 10px rgba(138, 45, 255, 0.50),
+    0 0 22px rgba(106, 0, 255, 0.30);
+}
+[data-theme="light"] .nav-link::after {
+  box-shadow: 0 0 6px rgba(138, 45, 255, 0.35);
+}
+[data-theme="light"] .nav-link:hover,
+[data-theme="light"] .nav-link:focus-visible {
+  text-shadow:
+    0 0 8px rgba(138, 45, 255, 0.35),
+    0 0 18px rgba(106, 0, 255, 0.22);
+}
+[data-theme="light"] .nav-link.is-active {
+  text-shadow:
+    0 0 8px rgba(138, 45, 255, 0.30),
+    0 0 16px rgba(106, 0, 255, 0.20);
 }
 
 /* -- Glowing page background: layered violet orbs, slow drift.
