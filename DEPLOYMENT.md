@@ -36,10 +36,10 @@ JWT_SECRET=your_jwt_secret_token_for_cookie_signings
 
 ## 2. Database Schema Configuration
 
-Supabase is the only account/data backend. (An alternate MySQL auth
+Supabase is the only account/data backend. (An alternate database auth
 path existed in the base codebase; it bypassed Supabase Auth and stored
-passwords in plaintext, and it has been removed entirely — there are
-no `MYSQL_*` settings anymore, and none must ever be reintroduced.)
+passwords in plaintext, and it has been removed entirely — its settings
+must never be reintroduced.)
 
 1. Link the local configurations to your hosted Supabase project:
    ```bash
