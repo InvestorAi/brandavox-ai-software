@@ -13,6 +13,11 @@
 // setup is wrapped so any error strips the hidden state from every
 // element, and a watchdog re-checks stranded elements once a second —
 // anything sitting in the viewport without .rv-in is force-revealed.
+// Revealing a card also reveals the [data-reveal] elements inside it:
+// inner lines are clipped by the card while its wipe plays, so their own
+// observer entries can be missed on a fast scroll — the cascade means a
+// landed card never leaves its text behind. The watchdog runs until no
+// hidden elements remain at all, so a late stranding is caught too.
 // Content can never be left invisible by this system.
 //
 // Elements that must move as a pair (a card and its text, the hero pair)
@@ -44,6 +49,10 @@ export default function ScrollReveal() {
         if (!el.classList.contains('rv-init') || el.classList.contains('rv-in')) return;
         io?.unobserve(el);
         el.classList.add('rv-in');
+        // Cascade: a landed card takes its inner [data-reveal] lines with
+        // it. Their own stagger delays still apply, so the lines keep
+        // their reveal-in sequence as the card lands.
+        el.querySelectorAll<HTMLElement>('[data-reveal]').forEach((child) => reveal(child));
         // Once the reveal has played, hand the element back to its
         // natural styles so hover transitions are never delayed.
         const timer = window.setTimeout(() => stripHidden(el), 1600);
@@ -91,9 +100,10 @@ export default function ScrollReveal() {
       // is sitting in the viewport (browser quirk, missed entry, error
       // elsewhere), force-reveal it within a second or so. Below-fold
       // elements are left alone — their normal reveal still applies.
-      let ticks = 0;
+      // The watchdog keeps running until every element has revealed:
+      // retiring it on a timer would reopen the stranding window for
+      // anything the visitor reaches later in the page.
       watchdog = window.setInterval(() => {
-        ticks += 1;
         let stranded = 0;
         els.forEach((el) => {
           if (!el.classList.contains('rv-init') || el.classList.contains('rv-in')) return;
@@ -101,7 +111,7 @@ export default function ScrollReveal() {
           const rect = el.getBoundingClientRect();
           if (rect.bottom > 0 && rect.top < window.innerHeight) reveal(el);
         });
-        if (stranded === 0 || ticks >= 15) {
+        if (stranded === 0) {
           if (watchdog) window.clearInterval(watchdog);
           watchdog = null;
         }
