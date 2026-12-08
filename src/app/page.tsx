@@ -34,6 +34,7 @@ import JsonLd from '@/components/JsonLd';
 import ScrollReveal from '@/components/ScrollReveal';
 import TemplatePreviewVideo from '@/components/TemplatePreviewVideo';
 import RotatingPhrase from '@/components/RotatingPhrase';
+import HeroBackgroundVideo from '@/components/HeroBackgroundVideo';
 
 const IDEA_CHIPS: { label: string; prompt: string }[] = [
   {
@@ -228,7 +229,10 @@ export default function LandingPage() {
       </header>
 
       {/* HERO + PROMPT COMPOSER */}
-      <section className="max-w-7xl mx-auto px-6 pt-20 pb-16 lg:pt-28 w-full">
+      <section className="relative overflow-hidden">
+        <HeroBackgroundVideo />
+        <div className="hero-shade" aria-hidden="true" />
+        <div className="relative max-w-7xl mx-auto px-6 pt-20 pb-16 lg:pt-28 w-full">
         <div className="max-w-3xl mx-auto text-center space-y-6" data-reveal="right" data-reveal-sync="">
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-surface border border-border-custom rounded-badge text-[10px] font-mono text-accent uppercase tracking-widest">
             <Sparkles className="w-3.5 h-3.5" />
@@ -253,7 +257,7 @@ export default function LandingPage() {
 
         {/* Prompt composer */}
         <div className="max-w-3xl mx-auto mt-10" data-reveal="left" data-reveal-sync="">
-          <div className="neon-glow bg-surface border border-border-custom rounded-card p-4 md:p-5 space-y-4 focus-within:border-accent/60 transition-colors">
+          <div className="neon-glow prompt-glow bg-surface border border-border-custom rounded-card p-4 md:p-5 space-y-4 focus-within:border-accent/60 transition-colors">
             <textarea
               value={idea}
               onChange={(e) => setIdea(e.target.value)}
@@ -293,6 +297,7 @@ export default function LandingPage() {
               </button>
             ))}
           </div>
+        </div>
         </div>
       </section>
 
