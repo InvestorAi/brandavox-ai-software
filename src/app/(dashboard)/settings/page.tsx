@@ -60,7 +60,7 @@ export default function SettingsPage() {
             <h2 className="font-display text-lg font-semibold text-text-primary flex items-center gap-2">
               <Coins className="w-5 h-5 text-accent" /> Current plan — {plan.name}
             </h2>
-            <span className="text-xs font-mono text-text-muted">{formatNgn(plan.priceNgnMonthly)}/month · placeholder pricing</span>
+            <span className="text-xs font-mono text-text-muted">{formatNgn(plan.priceNgnMonthly)}/month · current plan pricing</span>
           </div>
           <div className="grid md:grid-cols-3 gap-6">
             <PoolBar label="Text credits" used={credits.used.text} total={plan.credits.text} />
@@ -68,7 +68,7 @@ export default function SettingsPage() {
             <PoolBar label="Render credits" used={credits.used.renders} total={plan.credits.renders} />
           </div>
           <p className="text-xs text-text-muted max-w-2xl">
-            Plans and prices shown here are placeholders while the product is being set up — billing is not connected yet, and switching plans below only changes this device's local test balance.
+            These are Zreela's current plan prices. Billing is not connected yet, so switching plans below only changes this device's local test balance for now.
           </p>
         </section>
       )}
