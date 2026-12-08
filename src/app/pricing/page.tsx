@@ -11,12 +11,12 @@ import Link from 'next/link';
 export const metadata: Metadata = {
   title: 'Pricing — Pay for What You Create',
   description:
-    'Zreela plans are set by how much you create: text credits for scripts and translation, image credits for storyboard pictures, and render credits for finished story videos. Every plan includes the full workspace.',
+    'Zreela plans are set by how much you create: one monthly pot of credits covers scripts, storyboard pictures, AI voice and finished story videos. Paid plans roll over unused credits for an extra month.',
   alternates: { canonical: '/pricing' },
   openGraph: {
     title: 'Zreela Pricing — Pay for What You Create',
     description:
-      'Zreela plans are set by how much you create: text credits for scripts and translation, image credits for storyboard pictures, and render credits for finished story videos.',
+      'Zreela plans are set by how much you create: one monthly pot of credits covers scripts, storyboard pictures, AI voice and finished story videos.',
     url: '/pricing',
   },
 };
@@ -79,9 +79,10 @@ export default function PricingPage() {
           </h1>
           <p className="text-sm md:text-base text-text-muted leading-relaxed">
             Every plan includes the full workspace. What changes is how much you can
-            make: text credits cover scripts and translation, image credits cover
-            storyboard pictures, and render credits cover finished videos. Pick the
-            plan that matches how often you publish.
+            make: each plan comes with a monthly pot of credits, and one finished
+            story video of about 30 seconds costs roughly 15 of them — script,
+            storyboard pictures, AI voice and the finished render included. Pick
+            the plan that matches how often you publish.
           </p>
         </div>
 
@@ -97,11 +98,18 @@ export default function PricingPage() {
                 <p className="text-xs text-text-muted leading-relaxed">{plan.blurb}</p>
               </div>
 
-              <div className="flex items-baseline gap-1.5 pb-5 border-b border-border-custom/60">
-                <span className="font-display text-4xl font-bold text-text-primary">
-                  {formatNgn(plan.priceNgnMonthly)}
-                </span>
-                <span className="font-mono text-xs text-text-muted">/month</span>
+              <div className="pb-5 border-b border-border-custom/60 space-y-1.5">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="font-display text-4xl font-bold text-text-primary">
+                    {formatNgn(plan.priceNgnMonthly)}
+                  </span>
+                  <span className="font-mono text-xs text-text-muted">/month</span>
+                </div>
+                {plan.priceNgnAnnual > 0 && (
+                  <p className="font-mono text-[11px] text-text-muted">
+                    or {formatNgn(plan.priceNgnAnnual)}/year — two months free
+                  </p>
+                )}
               </div>
 
               {/* Credit pools */}
@@ -111,21 +119,15 @@ export default function PricingPage() {
                 </span>
                 <ul className="space-y-2 text-xs">
                   <li className="flex items-center justify-between bg-background border border-border-custom rounded-badge px-3.5 py-2.5">
-                    <span className="text-text-muted">Text credits</span>
+                    <span className="text-text-muted">Credits / month</span>
                     <span className="font-mono font-semibold text-text-primary">
-                      {formatCredits(plan.credits.text)}
+                      {formatCredits(plan.creditsPerMonth)}
                     </span>
                   </li>
                   <li className="flex items-center justify-between bg-background border border-border-custom rounded-badge px-3.5 py-2.5">
-                    <span className="text-text-muted">Image credits</span>
+                    <span className="text-text-muted">Story videos / month</span>
                     <span className="font-mono font-semibold text-text-primary">
-                      {formatCredits(plan.credits.images)}
-                    </span>
-                  </li>
-                  <li className="flex items-center justify-between bg-background border border-border-custom rounded-badge px-3.5 py-2.5">
-                    <span className="text-text-muted">Render credits</span>
-                    <span className="font-mono font-semibold text-text-primary">
-                      {formatCredits(plan.credits.renders)}
+                      ~{plan.approxVideosPerMonth}
                     </span>
                   </li>
                 </ul>
@@ -161,10 +163,11 @@ export default function PricingPage() {
         </div>
 
         <p className="text-xs text-text-muted leading-relaxed max-w-2xl">
-          Credits are counted as you work: writing and translating use text credits,
-          each storyboard picture uses one image credit, and each finished video uses
-          one render credit. You can move to a bigger plan whenever your publishing
-          grows.
+          Credits are counted as you work: a finished story video of about 30
+          seconds costs roughly 15 credits all-in — the script, the storyboard
+          pictures, the AI voice, the motion and the export. On paid plans, unused
+          credits roll over for one extra month, so a quiet month is never wasted.
+          You can move to a bigger plan whenever your publishing grows.
         </p>
       </main>
 
