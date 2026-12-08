@@ -205,6 +205,30 @@ button.neon-btn:hover:not(:disabled) {
     0 0 58px rgba(106, 0, 255, 0.20);
 }
 
+/* -- Hero headline rotator: phrases stacked in one grid cell (the box
+   is sized by the longest phrase, so the layout never jumps); only the
+   active phrase is visible, crossfading with a slight rise. Phrase one
+   is active in the server render, so no-JS visitors see the original
+   headline. -- */
+.rotator {
+  display: inline-grid;
+  text-align: left;
+  vertical-align: bottom;
+}
+.rotator-phrase {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 0.45s ease,
+    transform 0.45s ease;
+  pointer-events: none;
+}
+.rotator-phrase.is-active {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 /* -- Glowing page background: layered violet orbs, slow drift.
    A fixed layer behind the page content; the gradients are soft by
    construction (no blur filters), and only the transform animates. -- */
@@ -238,6 +262,9 @@ button.neon-btn:hover:not(:disabled) {
     opacity: 1 !important;
     transform: none !important;
     transition: none !important;
+  }
+  .rotator-phrase {
+    transition: none;
   }
 }
 

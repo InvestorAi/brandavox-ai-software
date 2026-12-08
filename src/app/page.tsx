@@ -33,6 +33,7 @@ import { TEMPLATES } from '@/lib/story/niches';
 import JsonLd from '@/components/JsonLd';
 import ScrollReveal from '@/components/ScrollReveal';
 import TemplatePreviewVideo from '@/components/TemplatePreviewVideo';
+import RotatingPhrase from '@/components/RotatingPhrase';
 
 const IDEA_CHIPS: { label: string; prompt: string }[] = [
   {
@@ -234,10 +235,12 @@ export default function LandingPage() {
             <span>Story &amp; faceless video studio</span>
           </div>
 
-          <h1 className="font-display text-4xl md:text-6xl font-bold leading-[1.05] tracking-tight text-text-primary">
-            Turn an idea into a{' '}
-            <span className="bg-gradient-to-r from-[#2262FF] via-[#00B6FF] to-[#5EE3FF] bg-clip-text text-transparent">
-              finished story video
+          <h1
+            className="font-display text-4xl md:text-6xl font-bold leading-[1.05] tracking-tight text-text-primary"
+            aria-label="Turn an idea into a finished story video"
+          >
+            <span aria-hidden="true">
+              Turn an idea into a <RotatingPhrase />
             </span>
           </h1>
 
