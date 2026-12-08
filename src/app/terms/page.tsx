@@ -1,114 +1,155 @@
-// Brandavox Terms of Use Page
+// Zreela — Terms of Service
 // Location: src/app/terms/page.tsx
+//
+// Plan names, prices and credit figures match src/config/pricing.ts (the
+// owner-approved ladder of 2026-12-08). Billing is not yet connected, so
+// these terms describe how plans and credits work without naming or
+// implying any payment provider. Contact details mirror brandavox.com.
 
 import type { Metadata } from 'next';
 import React from 'react';
-import Link from 'next/link';
+import LegalPage, { type LegalSection } from '@/components/LegalPage';
 
 export const metadata: Metadata = {
-  title: 'Terms of Use',
+  title: 'Terms of Service',
   description:
-    'The terms that govern use of Zreela, the Brandavox Ltd creation studio for story and faceless videos.',
+    'The terms that govern your use of Zreela, the Brandavox Ltd studio that turns story ideas into finished videos.',
   alternates: { canonical: '/terms' },
 };
-import { ArrowLeft, Check, Lock, Shield } from 'lucide-react';
 
-export default function TermsOfUsePage() {
+const CONTACT_EMAIL = 'contact@brandavox.com';
+const CONTACT_ADDRESS =
+  'Brandavox Ltd, Off Old, Km6 Aba-Owerri Rd, Aba, 450252, Abia, Nigeria';
+
+const SECTIONS: LegalSection[] = [
+  {
+    heading: 'Welcome to Zreela',
+    paragraphs: [
+      'Zreela is an AI story-video studio operated by Brandavox Ltd, a company registered in Nigeria. By opening an account or using Zreela, you agree to these terms. If you are using Zreela for a business or organisation, you agree on its behalf as well as your own.',
+    ],
+  },
+  {
+    heading: 'What Zreela does',
+    paragraphs: [
+      'You describe a story or an idea. Zreela writes the script, builds the storyboard, voices the narration, animates the scenes and renders a finished video you can download and publish — no camera, no editing timeline. Write. Create. Post.',
+    ],
+  },
+  {
+    heading: 'Your account',
+    bullets: [
+      'Zreela is for adults and businesses. You must be at least 18, or using the service for a business or organisation that has authorised you.',
+      'Give accurate details when you register, and keep your password safe — you are responsible for everything done through your account.',
+      'Your stories are private to your account. Do not share your login with anyone you would not trust with your work.',
+    ],
+  },
+  {
+    heading: 'Plans and credits',
+    paragraphs: [
+      'Zreela works on credits. Every plan carries a monthly pot of credits, and credits are spent as the work is done — writing the script, generating the storyboard pictures, voicing the narration and rendering the finished video. A finished story video of about 30 seconds costs roughly 15 credits, all in.',
+    ],
+    bullets: [
+      'Free — ₦0, with 30 credits to start creating.',
+      'Starter — ₦7,500 a month, or ₦75,000 a year.',
+      'Creator — ₦15,000 a month, or ₦150,000 a year.',
+      'Studio — ₦29,000 a month, or ₦290,000 a year.',
+      'Agency — ₦69,000 a month, or ₦690,000 a year.',
+      'A year is priced at ten months — twelve months for the price of ten — on every paid plan.',
+      'On paid plans, unused credits roll over for one extra month.',
+      'Credits have no cash value, cannot be transferred to another account, and are not refundable as money.',
+    ],
+  },
+  {
+    heading: 'Paying for a plan',
+    paragraphs: [
+      'Prices are in naira and are shown on the Pricing page. Where a plan is offered for purchase, the price shown when you buy is the price you pay for that period. We may change prices for future periods; a change will be published on the Pricing page and will not affect a period you have already paid for. If we ever fail to provide a paid plan at all, contact us and we will put it right or refund the charge for it.',
+    ],
+  },
+  {
+    heading: 'Your content and your rights',
+    paragraphs: [
+      'What you bring to Zreela — your ideas, stories, text, images and voice material — stays yours, and so do the videos made from them. You give us the permission we need, and only that permission, to process, store, host and render your material so the studio can work.',
+      'You promise that you have the right to use everything you put into Zreela — including any voice you clone. Only clone your own voice, or the voice of someone who has clearly agreed to it.',
+    ],
+  },
+  {
+    heading: 'Using your videos',
+    bullets: [
+      'Videos made on a paid plan carry no Zreela watermark and come with full commercial-use rights — publish them, monetise them, use them for your business.',
+      'Videos made on the Free plan carry the Zreela watermark and are for personal, non-commercial use.',
+    ],
+  },
+  {
+    heading: 'Acceptable use',
+    paragraphs: ['You agree not to use Zreela to:'],
+    bullets: [
+      'Create unlawful content, or content that infringes anyone\u2019s copyright, trademark or other rights.',
+      'Clone a voice, or imitate a real person, without their permission.',
+      'Create content meant to deceive people about who made it or whether real events happened.',
+      'Attack, overload, probe or pull apart the service, or use it to send spam.',
+      'Break any law that applies to you or to us.',
+    ],
+  },
+  {
+    heading: 'A note on AI output',
+    paragraphs: [
+      'Scripts, pictures, voices and videos from Zreela are machine-generated. They can contain mistakes, and they can occasionally resemble material created by others. Review everything before you publish it — once you post a video, you are responsible for it as its publisher.',
+    ],
+  },
+  {
+    heading: 'Availability and changes to the service',
+    paragraphs: [
+      'We work to keep Zreela running and improving, but we do not promise the service will always be available or free of errors. Features may change as the product develops; where a change removes something central to a paid plan, we will say so on the site before it happens.',
+    ],
+  },
+  {
+    heading: 'Suspension and closing accounts',
+    paragraphs: [
+      'You may close your account at any time. We may suspend or close an account that breaks these terms, abuses the service, or puts other users or the platform at risk — normally with a warning first, unless the breach is serious. What happens to your information when an account closes is described in the Privacy Policy.',
+    ],
+  },
+  {
+    heading: 'Our responsibility',
+    paragraphs: [
+      'Zreela is provided as it is. To the fullest extent Nigerian law allows, we are not responsible for indirect or unexpected losses arising from use of the service — for example, lost revenue from a video that performed poorly or a launch that was delayed. Nothing in these terms limits responsibility that the law does not allow to be limited, and nothing removes your statutory rights.',
+    ],
+  },
+  {
+    heading: 'Governing law',
+    paragraphs: [
+      'These terms are governed by the laws of the Federal Republic of Nigeria. Any dispute arising from these terms, or from using Zreela, is subject to the courts of Nigeria.',
+    ],
+  },
+  {
+    heading: 'Changes to these terms',
+    paragraphs: [
+      'We may update these terms as Zreela develops. The updated version will be published on this page with a new effective date at the top and applies from then on. Continuing to use Zreela after a change means you accept the updated terms.',
+    ],
+  },
+  {
+    heading: 'Contact',
+    paragraphs: [
+      <>
+        Brandavox Ltd (Zreela) — email{' '}
+        <a href={`mailto:${CONTACT_EMAIL}`} className="text-accent hover:text-accent-hover underline underline-offset-4">
+          {CONTACT_EMAIL}
+        </a>
+        ; post: {CONTACT_ADDRESS}.
+      </>,
+    ],
+  },
+];
+
+export default function TermsOfServicePage() {
   return (
-    <div className="min-h-screen bg-background text-text-primary flex flex-col justify-between font-sans">
-      {/* HEADER */}
-      <header className="border-b border-border-custom bg-surface/50 backdrop-blur-sm sticky top-0 z-40">
-        <div className="max-w-4xl mx-auto px-6 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2 font-mono text-xs text-text-muted hover:text-text-primary transition-colors">
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Return Home</span>
-          </Link>
-          
-          <div className="flex items-center gap-2">
-            <div className="w-3.5 h-3.5 bg-accent" />
-            <span className="font-display text-sm font-bold tracking-wider text-text-primary uppercase">BRANDAVOX</span>
-          </div>
-        </div>
-      </header>
-
-      {/* MAIN LEGAL CONTENT */}
-      <main className="max-w-4xl mx-auto px-6 py-16 flex-1 space-y-12">
-        <div className="space-y-3 border-b border-border-custom pb-8">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-surface border border-border-custom rounded-badge text-[10px] font-mono text-accent uppercase tracking-widest">
-            <Shield className="w-3.5 h-3.5" />
-            <span>Registry File: ToU-01</span>
-          </div>
-          <h1 className="font-display text-4xl font-bold text-text-primary uppercase tracking-tight">
-            Terms of Use
-          </h1>
-          <p className="text-xs text-text-muted font-mono uppercase">
-            Effective Date: June 11, 2026 | Document Version: 2.0.0
-          </p>
-        </div>
-
-        <div className="space-y-8 text-sm leading-relaxed text-text-muted font-sans max-w-3xl">
-          <section className="space-y-3">
-            <h2 className="font-display font-semibold text-base uppercase tracking-wider text-text-primary">
-              1. Acceptance of Terms
-            </h2>
-            <p>
-              By accessing, installing, or provisioning API coordinates under the Brandavox application (the "Service"), you agree to be bound by these Terms of Use. If you are entering into these terms on behalf of a creative agency or corporate entity, you warrant that you possess the appropriate authorization credentials to bind the tenant directory to this covenant.
-            </p>
-          </section>
-
-          <section className="space-y-3">
-            <h2 className="font-display font-semibold text-base uppercase tracking-wider text-text-primary">
-              2. Multi-Tenant Directory & Security
-            </h2>
-            <p>
-              Brandavox enforces strict logical database multi-tenant isolation via PostgreSQL Row Level Security (RLS) policies. You are solely responsible for provisioning credentials, maintaining secret API access keys (`bv_live_...`), and restricting user account permissions (`owner`, `admin`, `manager`, `member`).
-            </p>
-            <p className="bg-surface/50 border border-border-custom p-4 rounded font-mono text-xs text-text-muted">
-              <Lock className="w-3.5 h-3.5 text-accent inline mr-1.5 -mt-0.5" />
-              IMPORTANT: API secret credentials are only displayed once upon generation. You are solely responsible for caching tokens in secure environment parameter vaults.
-            </p>
-          </section>
-
-          <section className="space-y-3">
-            <h2 className="font-display font-semibold text-base uppercase tracking-wider text-text-primary">
-              3. AI Generation Credit & Usage Policy
-            </h2>
-            <p>
-              The Service utilizes primary (Gemini Flash API) and secondary (OpenAI API) Large Language Model routers to generate voice guidelines, positioning strategies, target audience personas, and content calendars. Usage metrics are calculated based on tokens used and logged under your tenant directory.
-            </p>
-            <p>
-              We maintain absolute zero copyright claim over the strategic positioning, written copies, or video storyboards generated for your client workspaces.
-            </p>
-          </section>
-
-          <section className="space-y-3">
-            <h2 className="font-display font-semibold text-base uppercase tracking-wider text-text-primary">
-              4. Service Level & Modifications
-            </h2>
-            <p>
-              We reserve the right to suspend API endpoints, perform server migrations, or modify tenant subscription tiers. Offline fallback services (mock database modules) are provided as-is without programmatic warranties.
-            </p>
-          </section>
-        </div>
-      </main>
-
-      {/* FOOTER */}
-      <footer className="border-t border-border-custom bg-surface py-8 text-xs text-text-muted shrink-0">
-        <div className="max-w-4xl mx-auto px-6 flex flex-col sm:flex-row justify-between items-center gap-4">
-          <div className="font-mono text-[10px]">
-            © {new Date().getFullYear()} BRANDAVOX CORPORATIONS. ALL RIGHTS RESERVED.
-          </div>
-          <div className="flex gap-4 font-mono text-[10px]">
-            <Link href="/privacy" className="hover:text-text-primary transition-colors">Privacy Policy</Link>
-            <Link href="/about" className="hover:text-text-primary transition-colors">About Us</Link>
-            <Link href="/return-policy" className="hover:text-text-primary transition-colors">Return Policy</Link>
-            <Link href="/" className="hover:text-text-primary transition-colors">Home Portal</Link>
-          </div>
-        </div>
-        <div className="max-w-4xl mx-auto px-6 pt-4 text-center text-[9px] font-mono text-zinc-500 uppercase tracking-widest border-t border-border-custom/30 mt-4">
-          Created by Brandavox Corporations
-        </div>
-      </footer>
-    </div>
+    <LegalPage
+      label="Terms"
+      title="Terms of Service"
+      effectiveDate="8 December 2026"
+      intro={[
+        'These terms are the agreement between you and Brandavox Ltd for using Zreela. We have written them the way we would want to read them — plainly, and without hiding anything in fine print.',
+      ]}
+      sections={SECTIONS}
+      otherPage={{ href: '/privacy', label: 'Privacy Policy' }}
+    />
   );
 }

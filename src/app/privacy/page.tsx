@@ -1,111 +1,148 @@
-// Brandavox Privacy Policy Page
+// Zreela — Privacy Policy
 // Location: src/app/privacy/page.tsx
+//
+// Written from what Zreela actually does: accounts, per-user private
+// stories, credits, and the theme preference stored on the visitor's
+// device. Contact details mirror the Brandavox Ltd convention published
+// on brandavox.com (contact@brandavox.com + the Aba head office).
 
 import type { Metadata } from 'next';
 import React from 'react';
-import Link from 'next/link';
+import LegalPage, { type LegalSection } from '@/components/LegalPage';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy',
   description:
-    'How Zreela and Brandavox Ltd collect, use and protect your information when you use the story and faceless video creation studio.',
+    'How Zreela, a Brandavox Ltd product, collects, uses and protects your information when you create story videos with us.',
   alternates: { canonical: '/privacy' },
 };
-import { ArrowLeft, Check, Lock, Shield } from 'lucide-react';
+
+const CONTACT_EMAIL = 'contact@brandavox.com';
+const CONTACT_ADDRESS =
+  'Brandavox Ltd, Off Old, Km6 Aba-Owerri Rd, Aba, 450252, Abia, Nigeria';
+
+const SECTIONS: LegalSection[] = [
+  {
+    heading: 'Who we are',
+    paragraphs: [
+      <>
+        Zreela is an AI story-video studio run by Brandavox Ltd, a company
+        registered in Nigeria. When we say &ldquo;we&rdquo; in this policy, we
+        mean Brandavox Ltd as the operator of Zreela. Our tagline is the whole
+        idea: Write. Create. Post.
+      </>,
+      <>
+        If you have a privacy question at any point, email us at{' '}
+        <a href={`mailto:${CONTACT_EMAIL}`} className="text-accent hover:text-accent-hover underline underline-offset-4">
+          {CONTACT_EMAIL}
+        </a>{' '}
+        or write to {CONTACT_ADDRESS}.
+      </>,
+    ],
+  },
+  {
+    heading: 'What we collect',
+    paragraphs: ['We collect only what we need to run your account and make your videos:'],
+    bullets: [
+      'Account details — your name and email address when you register, and your password, which is stored in protected form; we cannot read it.',
+      'Your content — the stories and ideas you describe, and the scripts, storyboard pictures, voice material and finished videos Zreela creates from them.',
+      'Plan and credit records — which plan you are on, your credit balance, and how credits are used, so your allowance is counted fairly.',
+      'Basic usage and device data — the pages and features you use, your browser and device type, and error logs, so we can run the service, fix faults and understand what to improve.',
+      'Preferences on your device — for example, your choice of light or dark theme is remembered in your browser\u2019s local storage so the site opens the way you left it.',
+    ],
+  },
+  {
+    heading: 'How we use it',
+    bullets: [
+      'To run your account and your studio, and to write, picture, voice and render your videos.',
+      'To count credits and apply the rules of your plan.',
+      'To keep the service secure and working, and to fix problems.',
+      'To answer you when you contact us for help.',
+      'To improve Zreela, based on how the service is used overall.',
+    ],
+  },
+  {
+    heading: 'What we do not do',
+    paragraphs: [
+      'We do not sell your personal information. We do not hand your stories to other customers, and your stories stay private to your account unless you choose to share or publish what you make.',
+    ],
+  },
+  {
+    heading: 'Your content stays yours',
+    paragraphs: [
+      'The stories you bring to Zreela, and the videos made from them, belong to you. By using the studio you give us the permission we need — and only that permission — to process, store, host and render your material so the service can work and deliver your videos back to you. That permission ends when you delete the content or close your account, apart from copies we must keep for the legal reasons described below.',
+    ],
+  },
+  {
+    heading: 'Who we share information with',
+    paragraphs: [
+      'We share information only with the service providers we need to operate the platform — for example, the providers behind our hosting, storage, AI processing and email delivery — and only the pieces each one needs to do its job. We may also share information where the law requires it, or to protect the service and its users from abuse.',
+    ],
+  },
+  {
+    heading: 'How long we keep it',
+    paragraphs: [
+      'We keep your account information and content while your account is open. When you close your account, we delete or anonymise your personal information and content within a reasonable period, except for records we are required to keep by law — for example, billing and tax records.',
+    ],
+  },
+  {
+    heading: 'Your rights',
+    paragraphs: [
+      <>
+        Under Nigeria&rsquo;s data protection law, you can ask us to show you
+        the personal information we hold about you, to correct it if it is
+        wrong, and to delete it. Email{' '}
+        <a href={`mailto:${CONTACT_EMAIL}`} className="text-accent hover:text-accent-hover underline underline-offset-4">
+          {CONTACT_EMAIL}
+        </a>{' '}
+        and we will respond within a reasonable time. You can also delete
+        individual stories yourself, at any time, inside your account.
+      </>,
+    ],
+  },
+  {
+    heading: 'Security',
+    paragraphs: [
+      'We protect accounts and content with reasonable technical and organisational measures, including protected password storage and per-account separation of stories, so one customer cannot see another\u2019s work. No online service is perfectly secure, so please use a strong password and keep it to yourself.',
+    ],
+  },
+  {
+    heading: 'Who Zreela is for',
+    paragraphs: [
+      'Zreela is built for adults and businesses. It is not aimed at children, and if we learn that a child has opened an account without the involvement of a parent, guardian or school acting for them, we will close it.',
+    ],
+  },
+  {
+    heading: 'Changes to this policy',
+    paragraphs: [
+      'As Zreela grows, this policy may change. When it does, we will publish the new version on this page with a new effective date at the top, and note significant changes on the site. Continuing to use Zreela after a change means the updated policy applies.',
+    ],
+  },
+  {
+    heading: 'Contact',
+    paragraphs: [
+      <>
+        Brandavox Ltd (Zreela) — email{' '}
+        <a href={`mailto:${CONTACT_EMAIL}`} className="text-accent hover:text-accent-hover underline underline-offset-4">
+          {CONTACT_EMAIL}
+        </a>
+        ; post: {CONTACT_ADDRESS}.
+      </>,
+    ],
+  },
+];
 
 export default function PrivacyPolicyPage() {
   return (
-    <div className="min-h-screen bg-background text-text-primary flex flex-col justify-between font-sans">
-      {/* HEADER */}
-      <header className="border-b border-border-custom bg-surface/50 backdrop-blur-sm sticky top-0 z-40">
-        <div className="max-w-4xl mx-auto px-6 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2 font-mono text-xs text-text-muted hover:text-text-primary transition-colors">
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Return Home</span>
-          </Link>
-          
-          <div className="flex items-center gap-2">
-            <div className="w-3.5 h-3.5 bg-accent" />
-            <span className="font-display text-sm font-bold tracking-wider text-text-primary uppercase">BRANDAVOX</span>
-          </div>
-        </div>
-      </header>
-
-      {/* MAIN LEGAL CONTENT */}
-      <main className="max-w-4xl mx-auto px-6 py-16 flex-1 space-y-12">
-        <div className="space-y-3 border-b border-border-custom pb-8">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-surface border border-border-custom rounded-badge text-[10px] font-mono text-accent uppercase tracking-widest">
-            <Shield className="w-3.5 h-3.5" />
-            <span>Registry File: PP-02</span>
-          </div>
-          <h1 className="font-display text-4xl font-bold text-text-primary">
-            Privacy Policy
-          </h1>
-          <p className="text-xs text-text-muted font-mono uppercase">
-            Effective Date: June 11, 2026 | Document Version: 2.0.0
-          </p>
-        </div>
-
-        <div className="space-y-8 text-sm leading-relaxed text-text-muted font-sans max-w-3xl">
-          <section className="space-y-3">
-            <h2 className="font-display font-semibold text-base uppercase tracking-wider text-text-primary">
-              1. Information Collection and Scopes
-            </h2>
-            <p>
-              We collect user profiles credentials (emails, passwords, names), organization attributes (agency industry, size), positioned brand coordinates, and client CRM data. We log outgoing webhook payloads and security events for delivery audits.
-            </p>
-          </section>
-
-          <section className="space-y-3">
-            <h2 className="font-display font-semibold text-base uppercase tracking-wider text-text-primary">
-              2. Data Isolation and Storage
-            </h2>
-            <p>
-              All customer database profiles, brand strategy settings, calendars, and channels chat dialogues are stored within segregated tables protected by PostgreSQL Row Level Security. We do not inspect, sell, or train external LLM foundation models on your tenant's strategy files, client positioning assets, or custom brand memory matrices.
-            </p>
-            <p className="bg-surface/50 border border-border-custom p-4 rounded font-mono text-xs text-text-muted">
-              <Lock className="w-3.5 h-3.5 text-accent inline mr-1.5 -mt-0.5" />
-              Note: Offline data generated while Supabase environment configurations are missing resides locally inside your browser/system directory (`mockDb.json`) and is never uploaded.
-            </p>
-          </section>
-
-          <section className="space-y-3">
-            <h2 className="font-display font-semibold text-base uppercase tracking-wider text-text-primary">
-              3. AI Providers and Processing
-            </h2>
-            <p>
-              Strategic prompts, captions briefs, and storyboard concepts are sent securely to primary (Google Gemini) and secondary (OpenAI) developer endpoints. These requests are governed under strict API privacy regulations—meaning your data is processed dynamically without being retained for training models.
-            </p>
-          </section>
-
-          <section className="space-y-3">
-            <h2 className="font-display font-semibold text-base uppercase tracking-wider text-text-primary">
-              4. Webhook Security
-            </h2>
-            <p>
-              Custom webhooks dispatch operational events (e.g. `campaign.published`, `client.at_risk`) to target listener URLs. Ensure your listener endpoints use secure HTTPS protocols and handle incoming payloads with token validation checks.
-            </p>
-          </section>
-        </div>
-      </main>
-
-      {/* FOOTER */}
-      <footer className="border-t border-border-custom bg-surface py-8 text-xs text-text-muted shrink-0">
-        <div className="max-w-4xl mx-auto px-6 flex flex-col sm:flex-row justify-between items-center gap-4">
-          <div className="font-mono text-[10px]">
-            © {new Date().getFullYear()} BRANDAVOX CORPORATIONS. ALL RIGHTS RESERVED.
-          </div>
-          <div className="flex gap-4 font-mono text-[10px]">
-            <Link href="/terms" className="hover:text-text-primary transition-colors">Terms of Use</Link>
-            <Link href="/about" className="hover:text-text-primary transition-colors">About Us</Link>
-            <Link href="/return-policy" className="hover:text-text-primary transition-colors">Return Policy</Link>
-            <Link href="/" className="hover:text-text-primary transition-colors">Home Portal</Link>
-          </div>
-        </div>
-        <div className="max-w-4xl mx-auto px-6 pt-4 text-center text-[9px] font-mono text-zinc-500 uppercase tracking-widest border-t border-border-custom/30 mt-4">
-          Created by Brandavox Corporations
-        </div>
-      </footer>
-    </div>
+    <LegalPage
+      label="Privacy"
+      title="Privacy Policy"
+      effectiveDate="8 December 2026"
+      intro={[
+        'This policy explains, in plain words, what information Zreela collects when you create story videos with us, why we collect it, and the choices you have. We have kept it short on purpose: if anything here is unclear, ask us.',
+      ]}
+      sections={SECTIONS}
+      otherPage={{ href: '/terms', label: 'Terms of Service' }}
+    />
   );
 }
