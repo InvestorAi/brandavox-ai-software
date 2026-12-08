@@ -112,20 +112,12 @@ button.neon-btn:hover:not(:disabled) {
   display: none;
 }
 
-/* The logo artwork is never recoloured: in light mode it sits on a
-   small dark chip so the white wordmark stays legible. */
+/* The logo artwork is never recoloured and carries no backing chip:
+   it stands directly on the page background in both themes
+   (owner ruling 2026-12-09). */
 .logo-chip {
   display: inline-flex;
   align-items: center;
-  border-radius: 12px;
-}
-[data-theme="light"] .logo-chip {
-  background: #0a0618;
-  padding: 6px 12px;
-  box-shadow: 0 6px 20px rgba(10, 6, 24, 0.22);
-}
-[data-theme="light"] .logo-chip-lg {
-  padding: 16px 22px;
 }
 
 /* The register card's hard-coded dark neumorphism flips to its light
