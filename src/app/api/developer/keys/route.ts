@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { readMockDb, writeMockDb, MockApiKey } from '@/lib/utils/mockDb';
+import { requirePlatformAdminAccess } from '@/lib/platform/admin-gate';
 import crypto from 'crypto';
 
 const isSupabaseConfigured = () => {
@@ -12,6 +13,8 @@ const isSupabaseConfigured = () => {
 };
 
 export async function GET() {
+  const denied = await requirePlatformAdminAccess();
+  if (denied) return denied;
   try {
     if (!isSupabaseConfigured()) {
       const db = readMockDb();
@@ -72,6 +75,8 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const denied = await requirePlatformAdminAccess();
+  if (denied) return denied;
   try {
     const body = await request.json();
     const { name, scopes } = body;
@@ -174,6 +179,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
+  const denied = await requirePlatformAdminAccess();
+  if (denied) return denied;
   try {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');

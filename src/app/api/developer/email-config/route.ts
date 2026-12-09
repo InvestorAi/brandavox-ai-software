@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readMockDb, writeMockDb } from '@/lib/utils/mockDb';
+import { requirePlatformAdminAccess } from '@/lib/platform/admin-gate';
 
 export async function GET() {
+  const denied = await requirePlatformAdminAccess();
+  if (denied) return denied;
   try {
     const db = readMockDb();
     const config = db.emailMarketingConfig || {
@@ -26,6 +29,8 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const denied = await requirePlatformAdminAccess();
+  if (denied) return denied;
   try {
     const body = await request.json();
     const { activeSyncProvider, authRoute, transactionalRoute, marketingRoute } = body;

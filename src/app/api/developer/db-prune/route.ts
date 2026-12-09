@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readMockDb, writeMockDb } from '@/lib/utils/mockDb';
 import { createClient } from '@/lib/supabase/server';
+import { requirePlatformAdminAccess } from '@/lib/platform/admin-gate';
 
 const isSupabaseConfigured = () => {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -8,6 +9,8 @@ const isSupabaseConfigured = () => {
 };
 
 export async function POST(request: NextRequest) {
+  const denied = await requirePlatformAdminAccess();
+  if (denied) return denied;
   try {
     let logsDeleted = 0;
     let reclaimedBytes = 0;

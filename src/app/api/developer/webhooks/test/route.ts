@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { readMockDb, writeMockDb, MockWebhookLog } from '@/lib/utils/mockDb';
+import { requirePlatformAdminAccess } from '@/lib/platform/admin-gate';
 
 const isSupabaseConfigured = () => {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -11,6 +12,8 @@ const isSupabaseConfigured = () => {
 };
 
 export async function POST(request: NextRequest) {
+  const denied = await requirePlatformAdminAccess();
+  if (denied) return denied;
   try {
     const body = await request.json();
     const { webhookId, event } = body;
