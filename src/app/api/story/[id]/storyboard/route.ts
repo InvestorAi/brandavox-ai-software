@@ -4,7 +4,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getStory, saveStory } from '@/lib/story/store';
 import { requireStoryAccess } from '@/lib/story/access';
-import { imageForPrompt } from '@/lib/story/storyboard';
+import { generateSceneImage } from '@/lib/story/storyboard';
+
+export const runtime = 'nodejs';
+// AI generation can take a while per scene; scenes run in parallel.
+export const maxDuration = 300;
 
 export async function POST(
   request: NextRequest,
@@ -26,11 +30,20 @@ export async function POST(
     const regenerateAll = Boolean((body as any)?.all);
     const sceneNumber = (body as any)?.sceneNumber as number | undefined;
 
-    const scenes = story.scenes.map((scene) => {
-      const targeted = sceneNumber ? scene.sceneNumber === sceneNumber : regenerateAll || !scene.imageUrl;
-      if (!targeted) return scene;
-      return { ...scene, imageUrl: imageForPrompt(scene.imagePrompt, story.aspectRatio) };
-    });
+    const scenes = await Promise.all(
+      story.scenes.map(async (scene) => {
+        const targeted = sceneNumber ? scene.sceneNumber === sceneNumber : regenerateAll || !scene.imageUrl;
+        if (!targeted) return scene;
+        const image = await generateSceneImage({
+          imagePrompt: scene.imagePrompt,
+          visual: scene.visual,
+          aspect: story.aspectRatio,
+          storyId: story.id,
+          sceneNumber: scene.sceneNumber,
+        });
+        return { ...scene, imageUrl: image.url, imageSource: image.source };
+      })
+    );
 
     const saved = await saveStory({
       ...story,

@@ -113,12 +113,19 @@ export interface StoryAgentOutput {
   title: string;
   hook: string;
   logline: string;
+  /** Dialogue-shaped scripts only: cast list with voice profiles. */
+  characters?: {
+    name: string;
+    voice: { gender: 'male' | 'female'; age: 'child' | 'young' | 'adult' | 'elder'; region: string };
+  }[];
   scenes: {
     sceneNumber: number;
     act: 1 | 2 | 3;
     visual: string;
     imagePrompt: string;
     voiceover: string;
+    /** Dialogue-shaped scripts only: speaker-tagged spoken lines. */
+    dialogue?: { speaker: string; text: string }[];
     caption: string;
     duration: number;
     motion: 'zoom-in' | 'zoom-out' | 'pan-left' | 'pan-right' | 'static';

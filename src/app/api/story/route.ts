@@ -30,11 +30,14 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const { idea, niche, platform, aspectRatio } = body as {
+    const { idea, niche, platform, aspectRatio, format } = body as {
       idea?: string;
       niche?: string;
       platform?: StoryPlatform;
       aspectRatio?: AspectRatio;
+      /** 'dialogue' asks the Architect for a speaker-tagged dialogue
+       *  script (Netify format); anything else keeps narration shape. */
+      format?: string;
     };
 
     if (!idea || !idea.trim()) {
@@ -52,6 +55,7 @@ export async function POST(request: NextRequest) {
         niche: niche || 'general storytelling',
         platform: platform || 'youtube',
         aspectRatio: aspectRatio || '16:9',
+        ...(format === 'dialogue' ? { format: 'dialogue' } : {}),
       },
     });
 
@@ -76,6 +80,7 @@ export async function POST(request: NextRequest) {
       hook: draft.hook,
       logline: draft.logline,
       scenes: draft.scenes.map((s) => ({ ...s, imageUrl: null })),
+      ...(draft.characters?.length ? { characters: draft.characters } : {}),
       music: draft.music,
       cta: draft.cta,
       editingDirections: draft.editingDirections,

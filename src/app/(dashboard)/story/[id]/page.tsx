@@ -360,7 +360,7 @@ function VoiceStep({ story, patch, setNotice, goNext }: {
         ))}
       </div>
       <p className="text-xs text-text-muted max-w-2xl">
-        Preview uses your device's speech voice so you can hear pacing and wording before export. Studio narration audio is added to renders when a speech provider is connected for your workspace; until then the exported film carries captions and scene motion, and the narration script travels in the export package.
+        Preview uses your device's speech voice so you can hear pacing and wording before export. In the rendered film, each character's dialogue is voiced with a matched voice and muxed in scene order, with captions burned in.
       </p>
       <div className="flex flex-wrap gap-3">
         {!speaking ? (
@@ -490,8 +490,13 @@ function ExportStep({ story, setStory, busy, setBusy, spend, credits, setNotice,
       const json = await res.json();
       if (!json.success) throw new Error(json.error || 'Render failed');
       setStory(json.data.story);
-      setRenderInfo({ durationSeconds: json.data.durationSeconds, captionsBurned: json.data.captionsBurned });
-      setNotice('Your film is rendered and ready to download.');
+      if (json.data.queued) {
+        setRenderInfo(null);
+        setNotice('Your film is queued for rendering — the studio renderer picks it up shortly, voices the dialogue and assembles the MP4. Refresh in a few minutes to download it.');
+      } else {
+        setRenderInfo({ durationSeconds: json.data.durationSeconds, captionsBurned: json.data.captionsBurned });
+        setNotice('Your film is rendered and ready to download.');
+      }
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -518,7 +523,7 @@ function ExportStep({ story, setStory, busy, setBusy, spend, credits, setNotice,
         </div>
         {renderInfo && (
           <p className="text-xs font-mono text-text-muted">
-            Rendered {renderInfo.durationSeconds}s · captions {renderInfo.captionsBurned ? 'burned in' : 'available as SRT (burn-in unavailable on this machine)'} · narration audio joins when a speech provider is connected.
+            Rendered {renderInfo.durationSeconds}s · captions {renderInfo.captionsBurned ? 'burned in' : 'available as SRT (burn-in unavailable on this machine)'} · dialogue audio is voiced per character and muxed into the render.
           </p>
         )}
       </div>

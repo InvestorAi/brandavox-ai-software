@@ -3,7 +3,7 @@
 
 import { z } from 'zod';
 import { AgentResponse, AgentType } from '@/types/ai.types';
-import { getAIProvider, GeminiProvider, OpenAIProvider } from './provider';
+import { getAIProvider, resolveAIProvider, GeminiProvider, OpenAIProvider, GroqProvider } from './provider';
 import { retrieveMemories, buildMemoryContext, extractAndStoreMemories } from './memoryEngine';
 import { createServiceClient } from '@/lib/supabase/service';
 
@@ -14,7 +14,7 @@ import contentPrompt from './prompts/content';
 import videoPrompt from './prompts/video';
 import crmPrompt from './prompts/crm';
 import recoveryPrompt from './prompts/recovery';
-import storyPrompt from './prompts/story';
+import storyPrompt, { buildDialogueSystemPrompt } from './prompts/story';
 
 const promptBuilders: Record<AgentType, (memoryContext: string) => string> = {
   brand: brandPrompt,
@@ -156,6 +156,19 @@ export const storyAgentSchema = z.object({
   title: z.string(),
   hook: z.string(),
   logline: z.string(),
+  // Dialogue-shaped scripts only: the cast list with voice profiles.
+  characters: z
+    .array(
+      z.object({
+        name: z.string(),
+        voice: z.object({
+          gender: z.enum(['male', 'female']),
+          age: z.enum(['child', 'young', 'adult', 'elder']),
+          region: z.string(),
+        }),
+      })
+    )
+    .optional(),
   scenes: z.array(
     z.object({
       sceneNumber: z.number(),
@@ -163,6 +176,10 @@ export const storyAgentSchema = z.object({
       visual: z.string(),
       imagePrompt: z.string(),
       voiceover: z.string(),
+      // Dialogue-shaped scripts only: speaker-tagged spoken lines.
+      dialogue: z
+        .array(z.object({ speaker: z.string(), text: z.string() }))
+        .optional(),
       caption: z.string(),
       duration: z.number(),
       motion: z.enum(['zoom-in', 'zoom-out', 'pan-left', 'pan-right', 'static']),
@@ -236,18 +253,31 @@ export async function runAgent<T>({
       throw new Error(`Unsupported agent type: '${agent}'`);
     }
 
-    const systemPrompt = promptBuilder(memoryContext);
+    let systemPrompt = promptBuilder(memoryContext);
+    // Dialogue-shaped story scripts (Netify format) use their own
+    // schema + instructions; narration stories keep the default prompt.
+    if (
+      agent === 'story' &&
+      typeof userInput === 'object' &&
+      userInput !== null &&
+      (userInput as any).format === 'dialogue'
+    ) {
+      systemPrompt = buildDialogueSystemPrompt(memoryContext);
+    }
 
     // 3. Prepare user input variables
     const userPrompt = typeof userInput === 'string'
       ? userInput
       : JSON.stringify(userInput, null, 2);
 
-    // 4. Resolve AI Provider (Gemini Flash primary, OpenAI fallback, Mock local development fallback)
-    const provider = getAIProvider();
+    // 4. Resolve AI Provider (secrets-store Groq → env Groq → Gemini →
+    // OpenAI → Mock local development fallback)
+    const provider = await resolveAIProvider();
     
     let modelName = 'mock-provider';
-    if (provider instanceof GeminiProvider) {
+    if (provider instanceof GroqProvider) {
+      modelName = `groq:${provider.modelName}`;
+    } else if (provider instanceof GeminiProvider) {
       modelName = 'gemini-2.0-flash';
     } else if (provider instanceof OpenAIProvider) {
       modelName = 'gpt-4o-mini';

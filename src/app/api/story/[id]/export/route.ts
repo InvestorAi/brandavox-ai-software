@@ -28,6 +28,25 @@ export async function GET(
   const safeTitle = story.title.replace(/[^a-z0-9-_]+/gi, '-').toLowerCase();
 
   if (kind === 'video') {
+    // Worker renders live in Supabase Storage: renderedFile is
+    // "storage:<bucket>/<path>". Redirect to a short-lived signed URL.
+    if (story.renderedFile?.startsWith('storage:')) {
+      const ref = story.renderedFile.slice('storage:'.length);
+      const slash = ref.indexOf('/');
+      const bucket = ref.slice(0, slash);
+      const path = ref.slice(slash + 1);
+      const { createServiceClient } = await import('@/lib/supabase/service');
+      const { data, error } = await createServiceClient()
+        .storage.from(bucket)
+        .createSignedUrl(path, 3600, { download: `${safeTitle}.mp4` });
+      if (error || !data?.signedUrl) {
+        return NextResponse.json(
+          { success: false, data: null, error: 'Rendered video is not available yet' },
+          { status: 404 }
+        );
+      }
+      return NextResponse.redirect(data.signedUrl, 307);
+    }
     const file = renderedPath(id);
     if (!story.renderedFile || !fs.existsSync(file)) {
       return NextResponse.json(

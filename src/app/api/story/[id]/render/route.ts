@@ -1,5 +1,12 @@
-// Zreela API — Render: assemble the finished MP4 (image-motion pipeline)
+// Zreela API — Render: queue a render job for the VM worker (default), or
+// render locally when ZREELA_RENDER_MODE=local (development only).
 // Location: src/app/api/story/[id]/render/route.ts
+//
+// Production renders run on the render worker: Vercel serverless has no
+// ffmpeg and no persistent filesystem, so this route records a queued
+// render job on the story and the worker claims it, renders with ffmpeg,
+// uploads the MP4 to Supabase Storage and marks the job done. The export
+// route then redirects video downloads to the stored file.
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getStory, saveStory } from '@/lib/story/store';
@@ -32,26 +39,39 @@ export async function POST(
       );
     }
 
-    const result = await renderMp4(story);
+    if (process.env.ZREELA_RENDER_MODE === 'local') {
+      const result = await renderMp4(story);
+      const saved = await saveStory({
+        ...story,
+        renderedFile: `${story.id}.mp4`,
+        status: 'exported',
+      });
+      return NextResponse.json({
+        success: true,
+        data: {
+          story: saved,
+          queued: false,
+          durationSeconds: result.totalDuration,
+          captionsBurned: result.captionsBurned,
+          download: `/api/story/${story.id}/export?kind=video`,
+        },
+        error: null,
+      });
+    }
+
     const saved = await saveStory({
       ...story,
-      renderedFile: `${story.id}.mp4`,
-      status: 'exported',
+      renderJob: { state: 'queued', requestedAt: new Date().toISOString() },
     });
     return NextResponse.json({
       success: true,
-      data: {
-        story: saved,
-        durationSeconds: result.totalDuration,
-        captionsBurned: result.captionsBurned,
-        download: `/api/story/${story.id}/export?kind=video`,
-      },
+      data: { story: saved, queued: true },
       error: null,
     });
   } catch (err) {
     // Render errors can carry tool output — keep the detail in the
     // server log and return a plain message to the caller.
-    console.error('Error rendering story video:', err);
+    console.error('Error queueing story render:', err);
     return NextResponse.json(
       { success: false, data: null, error: 'Render failed — please try again' },
       { status: 500 }

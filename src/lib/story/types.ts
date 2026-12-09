@@ -13,6 +13,37 @@ export type StoryStatus =
   | 'timeline_ready'
   | 'exported';
 
+/** Voice casting for one character: matched on gender, age and region. */
+export interface VoiceProfile {
+  gender: 'male' | 'female';
+  age: 'child' | 'young' | 'adult' | 'elder';
+  /** Free-text region/accent, e.g. "South African", "Nigerian", "Filipino". */
+  region: string;
+}
+
+export interface StoryCharacter {
+  name: string;
+  voice: VoiceProfile;
+}
+
+/** One spoken line of dialogue, attributed to a character by name. */
+export interface DialogueLine {
+  speaker: string;
+  text: string;
+}
+
+/** Which image source produced a scene's storyboard image. */
+export type SceneImageSource = 'ai' | 'stock-openverse' | 'stock-wikimedia' | 'library';
+
+/** Render-worker job state, carried inside the project payload. */
+export interface RenderJob {
+  state: 'queued' | 'rendering' | 'done' | 'failed';
+  requestedAt: string;
+  startedAt?: string;
+  finishedAt?: string;
+  error?: string;
+}
+
 export interface StoryScene {
   sceneNumber: number;
   act: 1 | 2 | 3;
@@ -22,8 +53,16 @@ export interface StoryScene {
   imagePrompt: string;
   /** Storyboard image URL once generated, else null. */
   imageUrl: string | null;
+  /** Which source produced imageUrl (set by the storyboard step). */
+  imageSource?: SceneImageSource;
   /** Spoken narration for this scene. */
   voiceover: string;
+  /**
+   * Optional speaker-tagged dialogue for this scene. When present, the
+   * render worker voices each line with the speaker's cast voice instead
+   * of a single narrator. Narration-shaped stories omit it entirely.
+   */
+  dialogue?: DialogueLine[];
   /** On-screen caption (defaults to the voiceover line). */
   caption: string;
   /** Seconds on screen. */
@@ -48,7 +87,15 @@ export interface StoryProject {
   editingDirections: string;
   /** Selected narration voice id (see voices in the Voice step). */
   voiceId: string | null;
-  /** Set once an MP4 render exists on the server. */
+  /** Cast list for dialogue-shaped stories (speakers + voice profiles). */
+  characters?: StoryCharacter[];
+  /** Render-worker job state once a render has been requested. */
+  renderJob?: RenderJob;
+  /**
+   * Set once an MP4 render exists. Either a legacy local filename
+   * ("<id>.mp4", pre-worker renders) or a storage reference
+   * ("storage:<bucket>/<path>") for worker renders in Supabase Storage.
+   */
   renderedFile: string | null;
   created_at: string;
   updated_at: string;
@@ -59,12 +106,16 @@ export interface StoryScriptDraft {
   title: string;
   hook: string;
   logline: string;
+  /** Present only for dialogue-shaped scripts. */
+  characters?: StoryCharacter[];
   scenes: Array<{
     sceneNumber: number;
     act: 1 | 2 | 3;
     visual: string;
     imagePrompt: string;
     voiceover: string;
+    /** Present only for dialogue-shaped scripts. */
+    dialogue?: DialogueLine[];
     caption: string;
     duration: number;
     motion: SceneMotion;

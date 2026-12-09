@@ -2,14 +2,20 @@
 // Location: src/lib/story/storyboard.ts
 //
 // This module is the single seam between the story pipeline and image
-// production. Phase 1 assigns scene visuals through the same mechanism
-// the base's Image studio already uses (a curated photo library matched
-// to the prompt by keyword, deterministic per prompt), so the full
-// pipeline — script → storyboard → timeline → render — works end to end
-// today. When the owner provisions a real image-generation route, it
-// replaces `imageForPrompt` and nothing else in the pipeline changes.
+// production. Scene images now come from a multi-source layer, in
+// order:
+//   1. AI generation (Pollinations — free, no key) — the primary source.
+//   2. Free stock search (Openverse, then Wikimedia Commons) using a
+//      semantic query built from the scene's own visual description.
+//   3. The curated library below (the original Phase 1 mechanism),
+//      kept as the last fallback so a storyboard never blocks.
+// Whatever the source, the image bytes are stored in Supabase Storage
+// (see image-store.ts) — scenes reference the durable stored copy,
+// never a hot-link. The synchronous `imageForPrompt` remains as the
+// library fallback and for render-plan defaults.
 
-import type { AspectRatio } from './types';
+import type { AspectRatio, SceneImageSource } from './types';
+import { STORY_IMAGES_BUCKET, storeImage } from './image-store';
 
 const LIBRARY: Record<string, string[]> = {
   village: ['1541101767792-f9b2b1c4f127', '1516026672322-bc52d61a55d5'],
@@ -71,4 +77,175 @@ export function imageForPrompt(prompt: string, aspect: AspectRatio = '16:9'): st
   const photoId = pool[hashCode(prompt) % pool.length];
   const width = aspect === '9:16' || aspect === '4:5' ? 800 : 1200;
   return `https://images.unsplash.com/photo-${photoId}?q=80&w=${width}&auto=format&fit=crop`;
+}
+
+// ---------------------------------------------------------------------
+// Multi-source scene image production (async)
+// ---------------------------------------------------------------------
+
+export interface GeneratedSceneImage {
+  url: string;
+  source: SceneImageSource;
+}
+
+const FETCH_TIMEOUT_MS = 20_000;
+const GENERATION_TIMEOUT_MS = 90_000;
+const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
+
+async function fetchImageBytes(
+  url: string,
+  timeoutMs: number
+): Promise<{ bytes: Buffer; contentType: string } | null> {
+  try {
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(timeoutMs),
+      headers: { 'User-Agent': 'Zreela-Storyboard/1.0 (story image production)' },
+    });
+    if (!res.ok) return null;
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.startsWith('image/')) return null;
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.byteLength === 0 || buf.byteLength > MAX_IMAGE_BYTES) return null;
+    return { bytes: buf, contentType };
+  } catch {
+    return null;
+  }
+}
+
+/** PRIMARY — AI generation via Pollinations (free, no signup, no key). */
+async function generateWithPollinations(
+  prompt: string,
+  aspect: AspectRatio,
+  seed: number
+): Promise<{ bytes: Buffer; contentType: string } | null> {
+  const portrait = aspect === '9:16' || aspect === '4:5';
+  const width = portrait ? 720 : 1280;
+  const height = portrait ? 1280 : 720;
+  const url =
+    `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}` +
+    `?width=${width}&height=${height}&nologo=true&seed=${seed % 100000}`;
+  return fetchImageBytes(url, GENERATION_TIMEOUT_MS);
+}
+
+const STOPWORDS = new Set([
+  'the', 'a', 'an', 'and', 'or', 'of', 'in', 'on', 'at', 'to', 'with', 'by',
+  'for', 'from', 'his', 'her', 'their', 'its', 'it', 'is', 'are', 'was',
+  'were', 'as', 'into', 'onto', 'over', 'under', 'cinematic', 'still',
+  'photorealistic', 'photo', 'shot', 'close', 'wide', 'angle', 'lighting',
+  'light', 'mood', 'style', 'scene', 'image', 'warm', 'cold', 'soft',
+]);
+
+/**
+ * Semantic search query from the scene's own words — whole content
+ * words from the visual description, never substring category matching
+ * (the Phase 1 matcher turned "seated" into an ocean; a word-level
+ * query cannot do that).
+ */
+export function semanticQuery(visual: string, imagePrompt: string): string {
+  const words = `${visual} ${imagePrompt}`
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length > 2 && !STOPWORDS.has(w));
+  return [...new Set(words)].slice(0, 8).join(' ');
+}
+
+/** SECONDARY — Openverse stock search (no key). Returns a source URL. */
+async function searchOpenverse(query: string): Promise<string | null> {
+  try {
+    const res = await fetch(
+      `https://api.openverse.org/v1/images/?q=${encodeURIComponent(query)}&page_size=5&filter_dead=false`,
+      { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), headers: { 'User-Agent': 'Zreela-Storyboard/1.0' } }
+    );
+    if (!res.ok) return null;
+    const json: any = await res.json();
+    for (const r of json?.results ?? []) {
+      if (typeof r?.url === 'string' && r.url.startsWith('https://')) return r.url;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** SECONDARY (alt) — Wikimedia Commons search (no key). */
+async function searchWikimedia(query: string): Promise<string | null> {
+  try {
+    const api =
+      'https://commons.wikimedia.org/w/api.php?action=query&format=json' +
+      '&generator=search&gsrnamespace=6&gsrlimit=5' +
+      `&gsrsearch=${encodeURIComponent(query + ' filetype:bitmap')}` +
+      '&prop=imageinfo&iiprop=url|mime&iiurlwidth=1280';
+    const res = await fetch(api, {
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      headers: { 'User-Agent': 'Zreela-Storyboard/1.0' },
+    });
+    if (!res.ok) return null;
+    const json: any = await res.json();
+    const pages = Object.values(json?.query?.pages ?? {}) as any[];
+    for (const p of pages) {
+      const info = p?.imageinfo?.[0];
+      if (info && typeof info.url === 'string' && /^image\/(jpeg|png|webp)/.test(info.mime || '')) {
+        return info.thumburl || info.url;
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Produce one scene's image through the multi-source layer and store
+ * the bytes durably. Never throws: the curated library is the floor.
+ */
+export async function generateSceneImage(args: {
+  imagePrompt: string;
+  visual: string;
+  aspect: AspectRatio;
+  storyId: string;
+  sceneNumber: number;
+}): Promise<GeneratedSceneImage> {
+  const { imagePrompt, visual, aspect, storyId, sceneNumber } = args;
+  const seed = hashCode(`${storyId}:${sceneNumber}:${imagePrompt}`);
+  const objectPath = `${storyId}/scene-${sceneNumber}-${seed}.jpg`;
+
+  // 1. AI generation
+  try {
+    const gen = await generateWithPollinations(imagePrompt, aspect, seed);
+    if (gen) {
+      const url = await storeImage(STORY_IMAGES_BUCKET, objectPath, gen.bytes, gen.contentType);
+      return { url, source: 'ai' };
+    }
+  } catch {
+    // fall through to stock
+  }
+
+  // 2. Stock search (semantic query), stored durably like generated art
+  const query = semanticQuery(visual, imagePrompt);
+  if (query) {
+    try {
+      const openverseUrl = await searchOpenverse(query);
+      if (openverseUrl) {
+        const img = await fetchImageBytes(openverseUrl, FETCH_TIMEOUT_MS);
+        if (img) {
+          const url = await storeImage(STORY_IMAGES_BUCKET, objectPath, img.bytes, img.contentType);
+          return { url, source: 'stock-openverse' };
+        }
+      }
+      const wikimediaUrl = await searchWikimedia(query);
+      if (wikimediaUrl) {
+        const img = await fetchImageBytes(wikimediaUrl, FETCH_TIMEOUT_MS);
+        if (img) {
+          const url = await storeImage(STORY_IMAGES_BUCKET, objectPath, img.bytes, img.contentType);
+          return { url, source: 'stock-wikimedia' };
+        }
+      }
+    } catch {
+      // fall through to the library
+    }
+  }
+
+  // 3. Curated library (last fallback — the original Phase 1 mechanism)
+  return { url: imageForPrompt(imagePrompt, aspect), source: 'library' };
 }

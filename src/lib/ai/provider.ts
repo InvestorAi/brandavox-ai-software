@@ -84,7 +84,60 @@ export class OpenAIProvider implements AIProvider {
   }
 }
 
-// 3. MOCK PROVIDER FOR LOCAL DEVELOPMENT (Bypasses active credential checks)
+// 3. GROQ PROVIDER IMPLEMENTATION (OpenAI-compatible chat completions)
+// Model default is openai/gpt-oss-120b: the Llama models are
+// Enterprise-only on the owner's Groq account (proven 2026-12-09 via
+// Strasend, whose identical call shape passes on gpt-oss-120b).
+export class GroqProvider implements AIProvider {
+  private apiKey: string;
+  private model: string;
+
+  constructor(apiKey: string) {
+    this.apiKey = apiKey;
+    this.model = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
+  }
+
+  get modelName(): string {
+    return this.model;
+  }
+
+  async generate(systemPrompt: string, userPrompt: string): Promise<ProviderResponse> {
+    try {
+      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: this.model,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+          response_format: { type: 'json_object' },
+          temperature: 0.7,
+        }),
+      });
+      const json: any = await res.json().catch(() => undefined);
+      if (!res.ok) {
+        throw new Error(
+          `Groq returned ${res.status}: ${JSON.stringify(json)?.slice(0, 300) ?? ''}`
+        );
+      }
+      const content = json?.choices?.[0]?.message?.content;
+      if (typeof content !== 'string') throw new Error('Groq returned no content');
+      return {
+        content,
+        tokensUsed: json?.usage?.total_tokens || 0,
+      };
+    } catch (err: any) {
+      throw new Error(`Groq Provider generation error: ${err.message}`);
+    }
+  }
+}
+
+// 4. MOCK PROVIDER FOR LOCAL DEVELOPMENT (Bypasses active credential checks)
 export class MockAIProvider implements AIProvider {
   async generate(systemPrompt: string, userPrompt: string): Promise<ProviderResponse> {
     // Determine the agent type from the system prompt keywords
@@ -296,8 +349,11 @@ export class MockAIProvider implements AIProvider {
   }
 }
 
-// 4. PROVIDER SELECTOR UTILITY
+// 5. PROVIDER SELECTOR UTILITY
+// Selection rule (owner env contract, 2026-12-09): when GROQ_API_KEY is
+// set the Architect uses Groq; else Gemini; else OpenAI; else the mock.
 export function getAIProvider(): AIProvider {
+  const groqKey = process.env.GROQ_API_KEY;
   const geminiKey = process.env.GEMINI_API_KEY;
   const openaiKey = process.env.OPENAI_API_KEY;
 
@@ -306,7 +362,9 @@ export function getAIProvider(): AIProvider {
     return key && key.trim() !== '' && !key.includes('your-');
   };
 
-  if (isValid(geminiKey)) {
+  if (isValid(groqKey)) {
+    return new GroqProvider(groqKey!);
+  } else if (isValid(geminiKey)) {
     return new GeminiProvider(geminiKey!);
   } else if (isValid(openaiKey)) {
     return new OpenAIProvider(openaiKey!);
@@ -314,4 +372,21 @@ export function getAIProvider(): AIProvider {
 
   // Fallback to Mock Provider for local development
   return new MockAIProvider();
+}
+
+// Async resolver honouring the full selection order (2026-12-09):
+//   1. Groq key from the Super-Admin secrets store (owner pastes it in the
+//      Zreela admin Integrations field; stored encrypted, never shown back)
+//   2. GROQ_API_KEY env
+//   3. Gemini / OpenAI env (via getAIProvider)
+//   4. Mock
+export async function resolveAIProvider(): Promise<AIProvider> {
+  try {
+    const { getStoredProviderKey } = await import('@/lib/platform/secrets');
+    const storedGroq = await getStoredProviderKey('groq');
+    if (storedGroq) return new GroqProvider(storedGroq);
+  } catch {
+    // Secrets store unavailable — fall through to env-based selection.
+  }
+  return getAIProvider();
 }

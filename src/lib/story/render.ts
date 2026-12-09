@@ -126,6 +126,14 @@ export interface RenderResult {
 // addresses can be reached through a render.
 // ---------------------------------------------------------------------
 const ALLOWED_IMAGE_HOSTS = new Set(['images.unsplash.com']);
+// Storyboard images generated/stock-matched by the multi-source image layer
+// are stored in Supabase Storage — the local render path must accept them.
+try {
+  const supabaseHost = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || '').hostname;
+  if (supabaseHost) ALLOWED_IMAGE_HOSTS.add(supabaseHost);
+} catch {
+  // No Supabase URL configured (local dev) — library hosts only.
+}
 const IMAGE_FETCH_TIMEOUT_MS = 15_000;
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB
 
