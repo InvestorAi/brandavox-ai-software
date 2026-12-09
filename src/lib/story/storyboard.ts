@@ -112,6 +112,20 @@ async function fetchImageBytes(
   }
 }
 
+// Burst pacing for the generation tier: generation attempts across
+// all scenes in a storyboard run are spaced at least this far apart,
+// so a multi-scene burst does not hit the anonymous route all at once
+// (the pattern that made it shed load with 402/429s).
+const GEN_MIN_INTERVAL_MS = 1200;
+let lastGenerationStart = 0;
+
+async function paceGeneration(): Promise<void> {
+  const now = Date.now();
+  const wait = Math.max(0, lastGenerationStart + GEN_MIN_INTERVAL_MS - now);
+  lastGenerationStart = now + wait;
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+}
+
 /** PRIMARY — AI generation via Pollinations (free, no signup, no key). */
 async function generateWithPollinations(
   prompt: string,
@@ -121,14 +135,29 @@ async function generateWithPollinations(
   const portrait = aspect === '9:16' || aspect === '4:5';
   const width = portrait ? 720 : 1280;
   const height = portrait ? 1280 : 720;
-  const url =
-    `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}` +
-    `?width=${width}&height=${height}&nologo=true&seed=${seed % 100000}`;
-  // The anonymous generation route rate-limits bursts (HTTP 402/429 under
-  // parallel load — verified 2026-12-09): retry a few times with backoff
-  // before giving up to the stock sources.
-  for (let attempt = 0; attempt < 3; attempt++) {
-    if (attempt > 0) await new Promise((r) => setTimeout(r, 3000 * attempt));
+  // The anonymous generation route rate-limits bursts (HTTP 402/429
+  // under parallel load — verified 2026-12-09): pace every attempt,
+  // retry with exponential backoff + jitter, alternate the flux/turbo
+  // models (separate capacity on the same service) and vary the seed
+  // so a retry is never the identical request that just failed.
+  // A second no-key generation provider was re-tested 2026-12-09 and
+  // none verified live: Perchance's API sits behind a Cloudflare
+  // challenge, gen.pollinations.ai now requires a key (401), and the
+  // public FLUX.1-schnell Hugging Face Space errors on anonymous API
+  // calls — so pacing/retries carry this tier for now.
+  const MODELS = ['flux', 'turbo'];
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (attempt > 0) {
+      const backoff = Math.min(12_000, 2000 * 2 ** (attempt - 1));
+      const jitter = Math.floor(backoff * 0.3 * Math.random());
+      await new Promise((r) => setTimeout(r, backoff + jitter));
+    }
+    await paceGeneration();
+    const url =
+      `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}` +
+      `?width=${width}&height=${height}&nologo=true` +
+      `&model=${MODELS[attempt % MODELS.length]}` +
+      `&seed=${(seed + attempt * 7919) % 100000}`;
     const result = await fetchImageBytes(url, GENERATION_TIMEOUT_MS);
     if (result) return result;
   }
