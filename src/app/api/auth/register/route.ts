@@ -165,6 +165,26 @@ export async function POST(request: NextRequest) {
     }
 
     const userId = authData.user?.id;
+
+    // Belt-and-braces duplicate check: whatever shape the auth backend
+    // returns for an already-registered email, an existing account
+    // profile for this user id means this is a duplicate sign-up —
+    // answer with the same neutral response and write nothing.
+    if (userId) {
+      const { data: existingProfile } = await serviceSupabase
+        .from('users')
+        .select('id')
+        .eq('id', userId)
+        .maybeSingle();
+      if (existingProfile) {
+        return NextResponse.json({
+          success: true,
+          data: { emailConfirmationRequired: true },
+          error: null,
+        });
+      }
+    }
+
     if (!userId) {
       return NextResponse.json(
         {
