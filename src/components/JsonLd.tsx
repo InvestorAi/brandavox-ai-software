@@ -37,7 +37,12 @@ export default function JsonLd() {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }}
+      dangerouslySetInnerHTML={{
+        // Escape `<` so a future dynamic value can never close the
+        // script element and inject markup (defence in depth — the
+        // payload is static constants today).
+        __html: JSON.stringify(data).replace(/</g, '\\u003c'),
+      }}
     />
   );
 }

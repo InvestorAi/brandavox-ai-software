@@ -150,6 +150,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Duplicate sign-up: when the email already belongs to an account,
+    // the auth backend returns an obfuscated user with no identities
+    // rather than an error. Answer neutrally — exactly like a fresh
+    // sign-up that still needs email confirmation — and write nothing,
+    // so this route cannot be used to enumerate registered emails and
+    // never leaves orphan organisations behind.
+    if (authData.user && (authData.user.identities?.length ?? 0) === 0) {
+      return NextResponse.json({
+        success: true,
+        data: { emailConfirmationRequired: true },
+        error: null,
+      });
+    }
+
     const userId = authData.user?.id;
     if (!userId) {
       return NextResponse.json(
@@ -198,6 +212,8 @@ export async function POST(request: NextRequest) {
 
     if (userError) {
       console.error('User profile creation failed during registration.');
+      // Do not leave the just-created organisation behind as an orphan.
+      await serviceSupabase.from('organizations').delete().eq('id', org.id);
       return NextResponse.json(
         {
           success: false,
