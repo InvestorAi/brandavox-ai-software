@@ -133,6 +133,26 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, data: { plans: results }, error: null });
   }
 
+  if (action === 'plan-counts') {
+    const { data: rows, error } = await service.from('organizations').select('plan');
+    if (error) {
+      return NextResponse.json(
+        { success: false, data: null, error: error.message },
+        { status: 500 }
+      );
+    }
+    const counts: Record<string, number> = {};
+    for (const r of rows ?? []) {
+      const p = (r as { plan: string }).plan;
+      counts[p] = (counts[p] ?? 0) + 1;
+    }
+    return NextResponse.json({
+      success: true,
+      data: { totalOrganizations: rows?.length ?? 0, counts },
+      error: null,
+    });
+  }
+
   if (action === 'inspect-user' || action === 'heal-user') {
     const email = body?.email as string | undefined;
     if (!email) {
