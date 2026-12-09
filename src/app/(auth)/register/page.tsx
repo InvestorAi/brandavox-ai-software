@@ -278,6 +278,7 @@ export default function RegisterPage() {
                   </span>
                   <input
                     type="email"
+                    autoComplete="email"
                     {...register('email')}
                     className="w-full pl-10 pr-4 py-3 bg-background border border-border-custom text-text-primary rounded-badge font-sans text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors placeholder:text-text-muted/50"
                     placeholder="godswill@agency.com"
@@ -299,6 +300,7 @@ export default function RegisterPage() {
                   </span>
                   <input
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
                     {...register('password')}
                     className="w-full pl-10 pr-12 py-3 bg-background border border-border-custom text-text-primary rounded-badge font-sans text-sm focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors placeholder:text-text-muted/50"
                     placeholder="••••••••"
