@@ -19,13 +19,14 @@ export async function POST(
 
   try {
     const { id } = await context.params;
-    const story = await getStory(id, access.organizationId);
-    if (!story) {
+    const found = await getStory(id, access.organizationId);
+    if (!found) {
       return NextResponse.json(
         { success: false, data: null, error: 'Story not found' },
         { status: 404 }
       );
     }
+    const story = found;
     const body = await request.json().catch(() => ({}));
     const regenerateAll = Boolean((body as any)?.all);
     const sceneNumber = (body as any)?.sceneNumber as number | undefined;
