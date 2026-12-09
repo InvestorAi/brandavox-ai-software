@@ -11,6 +11,8 @@ const PUBLIC_PAGES = [
   '/',
   '/login',
   '/register',
+  '/forgot-password',
+  '/reset-password',
   '/pricing',
   '/privacy',
   '/terms',

@@ -28,12 +28,25 @@ export async function GET(request: Request) {
       if (!error) {
         return NextResponse.redirect(`${origin}${next}`);
       }
-      console.error('Supabase OAuth exchange error:', error);
+      console.error('Supabase auth code exchange error:', error);
     }
 
-    return NextResponse.redirect(`${origin}/login?error=Google authentication failed`);
+    // A failed recovery exchange lands on the reset page itself, which
+    // detects the missing session and explains the link is invalid or
+    // expired. Other flows land back on sign-in with a neutral message.
+    if (next === '/reset-password') {
+      return NextResponse.redirect(`${origin}/reset-password`);
+    }
+    return NextResponse.redirect(
+      `${origin}/login?error=That sign-in link is invalid or has expired`
+    );
   } catch (err) {
-    console.error('OAuth Callback route error:', err);
-    return NextResponse.redirect(new URL('/login?error=Google callback routing error', request.url));
+    console.error('Auth callback route error:', err);
+    if (next === '/reset-password') {
+      return NextResponse.redirect(`${origin}/reset-password`);
+    }
+    return NextResponse.redirect(
+      new URL('/login?error=That sign-in link is invalid or has expired', request.url)
+    );
   }
 }
