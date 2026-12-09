@@ -25,7 +25,11 @@ const registerSchema = z.object({
   orgName: z.string().min(2, 'Organization name must be at least 2 characters'),
   orgIndustry: z.string().min(2, 'Industry must be at least 2 characters'),
   orgSize: z.string().min(1, 'Team size is required'),
-  plan: z.enum(['starter', 'professional', 'agency']),
+  // The owner-approved ladder in src/config/pricing.ts — the value is
+  // written to organizations.plan and resolved through getPlan(), so it
+  // must be one of these ids ('professional' was an old-suite id that
+  // silently resolved to the Free tier).
+  plan: z.enum(['free', 'starter', 'creator', 'studio', 'agency']),
 });
 
 const DISPOSABLE_DOMAINS = [
@@ -250,7 +254,13 @@ export async function POST(request: NextRequest) {
       .update({ owner_id: userId })
       .eq('id', org.id);
 
-    // 5. Initialize Feature Flags for Organization
+    // 5. Initialize Feature Flags for Organization.
+    // Tier mapping for the pricing.ts ladder: collaboration/recovery
+    // unlock at Creator and above; developer portal, advanced analytics
+    // and white-label are Agency-only. The 'starter' row of this matrix
+    // is mirrored by src/lib/account-setup.ts (the self-heal path) —
+    // keep the two in step.
+    const aboveStarter = plan === 'creator' || plan === 'studio' || plan === 'agency';
     await serviceSupabase
       .from('feature_flags')
       .insert({
@@ -260,10 +270,10 @@ export async function POST(request: NextRequest) {
           CRM_INTELLIGENCE: true,
           CAMPAIGN_PLANNER: true,
           CONTENT_CALENDAR: true,
-          COLLABORATION_HUB: plan !== 'starter',
+          COLLABORATION_HUB: aboveStarter,
           DEVELOPER_PORTAL: plan === 'agency',
           MEMORY_ENGINE: true,
-          RECOVERY_AGENT: plan !== 'starter',
+          RECOVERY_AGENT: aboveStarter,
           ADVANCED_ANALYTICS: plan === 'agency',
           WHITE_LABEL: plan === 'agency',
         },

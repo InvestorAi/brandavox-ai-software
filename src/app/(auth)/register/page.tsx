@@ -15,12 +15,32 @@ import {
   ArrowRight,
   ArrowLeft,
   Check,
+  X,
   Eye,
   EyeOff,
   ShieldAlert,
   ShieldCheck
 } from 'lucide-react';
 import Link from 'next/link';
+import { PLANS, formatNgn, type PlanId, type PlanTier } from '@/config/pricing';
+
+// Plan cards on step 3 render PLANS from src/config/pricing.ts — the
+// same single source the public /pricing page uses, so the ladder a
+// person picks at registration is the ladder that meters their account.
+const FEATURE_ROWS: { key: keyof PlanTier['features']; label: string }[] = [
+  { key: 'storyArchitect', label: 'Story scripts & scene breakdowns' },
+  { key: 'storyboardImages', label: 'Storyboard images' },
+  { key: 'voiceStudio', label: 'Voice Studio narration' },
+  { key: 'voiceCloning', label: 'Voice cloning' },
+  { key: 'renders', label: 'Finished video renders' },
+  { key: 'translation', label: 'Script translation' },
+  { key: 'nicheLibrary', label: 'Niche & template library' },
+];
+
+const PLAN_IDS: PlanId[] = ['free', 'starter', 'creator', 'studio', 'agency'];
+
+const formatCredits = (n: number): string =>
+  n >= 1_000_000 ? `${(n / 1_000_000).toLocaleString('en-NG')}M` : n.toLocaleString('en-NG');
 
 const UNAVAILABLE_MESSAGE = 'Registration is not available yet — Zreela accounts are launching soon.';
 
@@ -42,7 +62,7 @@ const step2Schema = z.object({
 });
 
 const registerSchema = step1Schema.merge(step2Schema).extend({
-  plan: z.enum(['starter', 'professional', 'agency']),
+  plan: z.enum(['free', 'starter', 'creator', 'studio', 'agency']),
 });
 
 type RegisterInputs = z.infer<typeof registerSchema>;
@@ -95,9 +115,20 @@ export default function RegisterPage() {
       orgName: '',
       orgIndustry: '',
       orgSize: '',
-      plan: 'starter',
+      plan: 'free',
     },
   });
+
+  // The pricing page links here as /register?plan=<id> — honour the
+  // plan the person chose there instead of resetting them to Free.
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get('plan');
+    if (wanted && (PLAN_IDS as string[]).includes(wanted)) {
+      setValue('plan', wanted as PlanId);
+    }
+    // Run once on mount; setValue is stable from react-hook-form.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const selectedPlan = watch('plan');
 
@@ -206,7 +237,7 @@ export default function RegisterPage() {
             <h1 className="font-display text-2xl font-bold text-text-primary">
               {step === 1 && 'Create Your Agent Account'}
               {step === 2 && 'Set Up Workspace'}
-              {step === 3 && 'Choose Your Operations Plan'}
+              {step === 3 && 'Choose Your Plan'}
             </h1>
           </div>
 
@@ -442,97 +473,56 @@ export default function RegisterPage() {
             </div>
           )}
 
-          {/* STEP 3: Subscriptions Plan selection */}
+          {/* STEP 3: Plan selection — rendered from PLANS in
+              src/config/pricing.ts, the same source as /pricing. */}
           {step === 3 && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {/* Plan 1: Starter */}
-              <div
-                onClick={() => setValue('plan', 'starter')}
-                className={`border rounded-card p-6 flex flex-col justify-between cursor-pointer transition-all duration-200 relative ${
-                  selectedPlan === 'starter'
-                    ? 'border-accent bg-accent/5 shadow-[0_0_15px_rgba(234,88,12,0.1)]'
-                    : 'border-border-custom bg-background hover:border-border-custom/80'
-                }`}
-              >
-                {selectedPlan === 'starter' && (
-                  <span className="absolute top-3 right-3 bg-accent text-white rounded-full p-0.5 flex items-center justify-center">
-                    <Check className="w-3.5 h-3.5" />
-                  </span>
-                )}
-                <div>
-                  <h3 className="font-display font-semibold text-lg text-text-primary mb-1">Starter</h3>
-                  <p className="text-xs text-text-muted mb-4 font-sans">Ideal for solo strategists.</p>
-                  <div className="font-display text-2xl font-bold mb-6">
-                    $0<span className="text-xs text-text-muted font-sans font-normal">/mo</span>
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {PLANS.map((plan) => (
+                <div
+                  key={plan.id}
+                  onClick={() => setValue('plan', plan.id)}
+                  className={`border rounded-card p-6 flex flex-col justify-between cursor-pointer transition-all duration-200 relative ${
+                    selectedPlan === plan.id
+                      ? 'border-accent bg-accent/5 shadow-[0_0_15px_rgba(234,88,12,0.1)]'
+                      : 'border-border-custom bg-background hover:border-border-custom/80'
+                  }`}
+                >
+                  {selectedPlan === plan.id && (
+                    <span className="absolute top-3 right-3 bg-accent text-white rounded-full p-0.5 flex items-center justify-center">
+                      <Check className="w-3.5 h-3.5" />
+                    </span>
+                  )}
+                  <div>
+                    <h3 className="font-display font-semibold text-lg text-text-primary mb-1">{plan.name}</h3>
+                    <p className="text-xs text-text-muted mb-4 font-sans">{plan.blurb}</p>
+                    <div className="font-display text-2xl font-bold mb-1">
+                      {formatNgn(plan.priceNgnMonthly)}
+                      <span className="text-xs text-text-muted font-sans font-normal">/mo</span>
+                    </div>
+                    {plan.priceNgnAnnual > 0 && (
+                      <p className="text-[11px] text-text-muted font-sans mb-4">
+                        or {formatNgn(plan.priceNgnAnnual)}/year — two months free
+                      </p>
+                    )}
+                    <ul className="text-xs text-text-muted space-y-2 font-sans mb-6 mt-4">
+                      <li>• {formatCredits(plan.creditsPerMonth)} credits/mo</li>
+                      <li>• ~{plan.approxVideosPerMonth} story videos/mo</li>
+                      {FEATURE_ROWS.map((row) => (
+                        <li key={row.key} className="flex items-start gap-1.5">
+                          {plan.features[row.key] ? (
+                            <Check className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" />
+                          ) : (
+                            <X className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                          )}
+                          <span className={plan.features[row.key] ? 'text-text-primary' : ''}>
+                            {row.label}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                  <ul className="text-xs text-text-muted space-y-2 font-sans mb-6">
-                    <li>• 1 Brand Workspace</li>
-                    <li>• 5 Clients Command</li>
-                    <li>• 500 AI Generations/mo</li>
-                    <li>• Core Analytics</li>
-                  </ul>
                 </div>
-              </div>
-
-              {/* Plan 2: Professional */}
-              <div
-                onClick={() => setValue('plan', 'professional')}
-                className={`border rounded-card p-6 flex flex-col justify-between cursor-pointer transition-all duration-200 relative ${
-                  selectedPlan === 'professional'
-                    ? 'border-accent bg-accent/5 shadow-[0_0_15px_rgba(234,88,12,0.1)]'
-                    : 'border-border-custom bg-background hover:border-border-custom/80'
-                }`}
-              >
-                {selectedPlan === 'professional' && (
-                  <span className="absolute top-3 right-3 bg-accent text-white rounded-full p-0.5 flex items-center justify-center">
-                    <Check className="w-3.5 h-3.5" />
-                  </span>
-                )}
-                <div>
-                  <h3 className="font-display font-semibold text-lg text-text-primary mb-1">Professional</h3>
-                  <p className="text-xs text-text-muted mb-4 font-sans">For growing agencies.</p>
-                  <div className="font-display text-2xl font-bold mb-6">
-                    $99<span className="text-xs text-text-muted font-sans font-normal">/mo</span>
-                  </div>
-                  <ul className="text-xs text-text-muted space-y-2 font-sans mb-6">
-                    <li>• 10 Brand Workspaces</li>
-                    <li>• 50 Clients Command</li>
-                    <li>• 5,000 AI Generations/mo</li>
-                    <li>• CRM & Recovery Agents</li>
-                    <li>• Campaign Operations</li>
-                  </ul>
-                </div>
-              </div>
-
-              {/* Plan 3: Agency */}
-              <div
-                onClick={() => setValue('plan', 'agency')}
-                className={`border rounded-card p-6 flex flex-col justify-between cursor-pointer transition-all duration-200 relative ${
-                  selectedPlan === 'agency'
-                    ? 'border-accent bg-accent/5 shadow-[0_0_15px_rgba(234,88,12,0.1)]'
-                    : 'border-border-custom bg-background hover:border-border-custom/80'
-                }`}
-              >
-                {selectedPlan === 'agency' && (
-                  <span className="absolute top-3 right-3 bg-accent text-white rounded-full p-0.5 flex items-center justify-center">
-                    <Check className="w-3.5 h-3.5" />
-                  </span>
-                )}
-                <div>
-                  <h3 className="font-display font-semibold text-lg text-text-primary mb-1">Agency</h3>
-                  <p className="text-xs text-text-muted mb-4 font-sans">Unlimited scale & memory.</p>
-                  <div className="font-display text-2xl font-bold mb-6">
-                    $299<span className="text-xs text-text-muted font-sans font-normal">/mo</span>
-                  </div>
-                  <ul className="text-xs text-text-muted space-y-2 font-sans mb-6">
-                    <li>• Unlimited Brands</li>
-                    <li>• Unlimited Clients</li>
-                    <li>• Unlimited AI Generations</li>
-                    <li>• White-label Domain</li>
-                    <li>• Advanced API Access</li>
-                  </ul>
-                </div>
-              </div>
+              ))}
             </div>
           )}
 
