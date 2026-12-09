@@ -212,7 +212,14 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (orgError) {
-      console.error('Organization creation failed during registration.');
+      // Server-side only: keep the real database error (code + message)
+      // in the logs — the neutral user-facing message below must never
+      // be the only trace of why setup failed.
+      console.error('Organization creation failed during registration.', {
+        code: orgError.code ?? null,
+        message: orgError.message ?? null,
+        details: orgError.details ?? null,
+      });
       return NextResponse.json(
         {
           success: false,
@@ -235,7 +242,11 @@ export async function POST(request: NextRequest) {
       });
 
     if (userError) {
-      console.error('User profile creation failed during registration.');
+      console.error('User profile creation failed during registration.', {
+        code: userError.code ?? null,
+        message: userError.message ?? null,
+        details: userError.details ?? null,
+      });
       // Do not leave the just-created organisation behind as an orphan.
       await serviceSupabase.from('organizations').delete().eq('id', org.id);
       return NextResponse.json(
