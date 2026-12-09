@@ -30,20 +30,30 @@ export async function POST(
     const regenerateAll = Boolean((body as any)?.all);
     const sceneNumber = (body as any)?.sceneNumber as number | undefined;
 
-    const scenes = await Promise.all(
-      story.scenes.map(async (scene) => {
-        const targeted = sceneNumber ? scene.sceneNumber === sceneNumber : regenerateAll || !scene.imageUrl;
-        if (!targeted) return scene;
-        const image = await generateSceneImage({
-          imagePrompt: scene.imagePrompt,
-          visual: scene.visual,
-          aspect: story.aspectRatio,
-          storyId: story.id,
-          sceneNumber: scene.sceneNumber,
-        });
-        return { ...scene, imageUrl: image.url, imageSource: image.source };
-      })
-    );
+    // Limited concurrency: the free generation route rate-limits bursts,
+    // so scenes are produced two at a time (each with its own retries).
+    const queue = [...story.scenes];
+    const byNumber = new Map<number, (typeof story.scenes)[number]>();
+    async function produceNext(): Promise<void> {
+      const scene = queue.shift();
+      if (!scene) return;
+      const targeted = sceneNumber ? scene.sceneNumber === sceneNumber : regenerateAll || !scene.imageUrl;
+      if (!targeted) {
+        byNumber.set(scene.sceneNumber, scene);
+        return produceNext();
+      }
+      const image = await generateSceneImage({
+        imagePrompt: scene.imagePrompt,
+        visual: scene.visual,
+        aspect: story.aspectRatio,
+        storyId: story.id,
+        sceneNumber: scene.sceneNumber,
+      });
+      byNumber.set(scene.sceneNumber, { ...scene, imageUrl: image.url, imageSource: image.source });
+      return produceNext();
+    }
+    await Promise.all([produceNext(), produceNext()]);
+    const scenes = story.scenes.map((s) => byNumber.get(s.sceneNumber) ?? s);
 
     const saved = await saveStory({
       ...story,

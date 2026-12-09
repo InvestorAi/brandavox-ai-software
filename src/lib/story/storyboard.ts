@@ -124,7 +124,15 @@ async function generateWithPollinations(
   const url =
     `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}` +
     `?width=${width}&height=${height}&nologo=true&seed=${seed % 100000}`;
-  return fetchImageBytes(url, GENERATION_TIMEOUT_MS);
+  // The anonymous generation route rate-limits bursts (HTTP 402/429 under
+  // parallel load — verified 2026-12-09): retry a few times with backoff
+  // before giving up to the stock sources.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 3000 * attempt));
+    const result = await fetchImageBytes(url, GENERATION_TIMEOUT_MS);
+    if (result) return result;
+  }
+  return null;
 }
 
 const STOPWORDS = new Set([
