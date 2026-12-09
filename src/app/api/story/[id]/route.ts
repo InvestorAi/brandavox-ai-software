@@ -30,6 +30,7 @@ const EDITABLE: Array<keyof StoryProject> = [
   'hook',
   'logline',
   'scenes',
+  'characters',
   'music',
   'cta',
   'editingDirections',
