@@ -176,15 +176,22 @@ const STOPWORDS = new Set([
  * Semantic search query from the scene's own words — whole content
  * words from the visual description, never substring category matching
  * (the Phase 1 matcher turned "seated" into an ocean; a word-level
- * query cannot do that).
+ * query cannot do that). Kept SHORT (max 4 words, image-prompt words
+ * first): stock engines match on all terms, and the previous 8-word
+ * queries returned zero results from both Openverse and Wikimedia in
+ * production bursts (verified 2026-12-09 — a 3-word query on the same
+ * scene returns hundreds).
  */
 export function semanticQuery(visual: string, imagePrompt: string): string {
-  const words = `${visual} ${imagePrompt}`
-    .toLowerCase()
-    .replace(/[^a-z0-9\s-]/g, ' ')
-    .split(/\s+/)
-    .filter((w) => w.length > 2 && !STOPWORDS.has(w));
-  return [...new Set(words)].slice(0, 8).join(' ');
+  const wordsOf = (text: string) =>
+    text
+      .toLowerCase()
+      .replace(/[^a-z0-9\s-]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length > 2 && !STOPWORDS.has(w));
+  const promptWords = [...new Set(wordsOf(imagePrompt))];
+  const visualWords = [...new Set(wordsOf(visual))].filter((w) => !promptWords.includes(w));
+  return [...promptWords, ...visualWords].slice(0, 4).join(' ');
 }
 
 /** SECONDARY — Openverse stock search (no key). Returns a source URL. */
@@ -258,24 +265,30 @@ export async function generateSceneImage(args: {
     // fall through to stock
   }
 
-  // 2. Stock search (semantic query), stored durably like generated art
+  // 2. Stock search (semantic query), stored durably like generated
+  // art. If the full query finds nothing usable, retry once with its
+  // first two words before giving up to the library.
   const query = semanticQuery(visual, imagePrompt);
   if (query) {
+    const shortQuery = query.split(' ').slice(0, 2).join(' ');
+    const queries = shortQuery && shortQuery !== query ? [query, shortQuery] : [query];
     try {
-      const openverseUrl = await searchOpenverse(query);
-      if (openverseUrl) {
-        const img = await fetchImageBytes(openverseUrl, FETCH_TIMEOUT_MS);
-        if (img) {
-          const url = await storeImage(STORY_IMAGES_BUCKET, objectPath, img.bytes, img.contentType);
-          return { url, source: 'stock-openverse' };
+      for (const q of queries) {
+        const openverseUrl = await searchOpenverse(q);
+        if (openverseUrl) {
+          const img = await fetchImageBytes(openverseUrl, FETCH_TIMEOUT_MS);
+          if (img) {
+            const url = await storeImage(STORY_IMAGES_BUCKET, objectPath, img.bytes, img.contentType);
+            return { url, source: 'stock-openverse' };
+          }
         }
-      }
-      const wikimediaUrl = await searchWikimedia(query);
-      if (wikimediaUrl) {
-        const img = await fetchImageBytes(wikimediaUrl, FETCH_TIMEOUT_MS);
-        if (img) {
-          const url = await storeImage(STORY_IMAGES_BUCKET, objectPath, img.bytes, img.contentType);
-          return { url, source: 'stock-wikimedia' };
+        const wikimediaUrl = await searchWikimedia(q);
+        if (wikimediaUrl) {
+          const img = await fetchImageBytes(wikimediaUrl, FETCH_TIMEOUT_MS);
+          if (img) {
+            const url = await storeImage(STORY_IMAGES_BUCKET, objectPath, img.bytes, img.contentType);
+            return { url, source: 'stock-wikimedia' };
+          }
         }
       }
     } catch {
