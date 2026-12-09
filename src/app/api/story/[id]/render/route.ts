@@ -12,6 +12,22 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getStory, saveStory } from '@/lib/story/store';
 import { requireStoryAccess } from '@/lib/story/access';
 import { renderMp4 } from '@/lib/story/render';
+import { CREDIT_COSTS } from '@/config/pricing';
+import { chargeCredits, checkCredits, checkRateLimit } from '@/lib/credits/server';
+
+function tooManyRequests(retryAfterSeconds: number) {
+  return NextResponse.json(
+    { success: false, data: null, error: 'Too many requests — please wait a moment and try again' },
+    { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } }
+  );
+}
+
+function creditsUsedUp() {
+  return NextResponse.json(
+    { success: false, data: null, error: "Your plan's credits for this period are used up" },
+    { status: 402 }
+  );
+}
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
@@ -24,6 +40,9 @@ export async function POST(
   if (!access.ok) return access.response;
 
   try {
+    const rate = await checkRateLimit(access.organizationId, 'render');
+    if (!rate.allowed) return tooManyRequests(rate.retryAfterSeconds);
+
     const { id } = await context.params;
     const story = await getStory(id, access.organizationId);
     if (!story) {
@@ -39,12 +58,20 @@ export async function POST(
       );
     }
 
+    const creditCheck = await checkCredits(access.organizationId, {
+      renders: CREDIT_COSTS.render,
+    });
+    if (creditCheck && !creditCheck.sufficient) return creditsUsedUp();
+
     if (process.env.ZREELA_RENDER_MODE === 'local') {
       const result = await renderMp4(story);
       const saved = await saveStory({
         ...story,
         renderedFile: `${story.id}.mp4`,
         status: 'exported',
+      });
+      const balance = await chargeCredits(access.organizationId, {
+        renders: CREDIT_COSTS.render,
       });
       return NextResponse.json({
         success: true,
@@ -55,17 +82,22 @@ export async function POST(
           captionsBurned: result.captionsBurned,
           download: `/api/story/${story.id}/export?kind=video`,
         },
+        meta: balance ? { credits: balance } : undefined,
         error: null,
       });
     }
 
     const saved = await saveStory({
       ...story,
-      renderJob: { state: 'queued', requestedAt: new Date().toISOString() },
+      renderJob: { state: 'queued', requestedAt: new Date().toISOString(), charged: true },
+    });
+    const balance = await chargeCredits(access.organizationId, {
+      renders: CREDIT_COSTS.render,
     });
     return NextResponse.json({
       success: true,
       data: { story: saved, queued: true },
+      meta: balance ? { credits: balance } : undefined,
       error: null,
     });
   } catch (err) {

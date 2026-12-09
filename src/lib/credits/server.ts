@@ -1,0 +1,317 @@
+// Zreela — server-side credit metering & rate limiting for the story
+// pipeline (story create, storyboard generation, render enqueue).
+// Location: src/lib/credits/server.ts
+//
+// Until now the only credit ledger lived in the browser (localStorage —
+// see src/lib/credits/credits.ts), so the API enforced nothing: any
+// signed-in account could create, generate and queue renders without a
+// ceiling (security sweep 2026-12-09, finding N2). This module is the
+// server-side counterpart: same plan ladder and costs as
+// src/config/pricing.ts, with balances held server-side and checked
+// before cost-bearing work runs.
+//
+// Storage: usage and rate-limit state live in the platform
+// organisation's feature_flags document (the same memberless org that
+// holds the platform secrets — see src/lib/platform/secrets.ts), under
+// reserved keys. No end user can read or reset them: row-level security
+// scopes feature_flags to the caller's own organisation, and the
+// platform org has no members. All access here goes through the
+// service-role client from server code only.
+//
+// Periods are calendar months (UTC). Paid plans roll their unused
+// allowance into the next month once, capped at one month of allowance,
+// per the pricing config; the Free plan does not roll over.
+//
+// Route contract: check first (refuse before expensive work), charge
+// after success. chargeCredits always records — if a balance changed
+// between check and charge, the usage is still metered and later calls
+// refuse. Read-modify-write races can therefore only ever over-record,
+// never silently lose usage.
+//
+// Local development posture mirrors src/lib/story/access.ts: with no
+// backend configured, metering is a no-op and every action is allowed.
+
+import { createServiceClient } from '@/lib/supabase/service';
+import { isSupabaseConfigured } from '@/lib/supabase/config';
+import {
+  getPlan,
+  type CreditPools,
+  type PlanId,
+  type PlanTier,
+} from '@/config/pricing';
+
+const PLATFORM_ORG_SLUG = 'zreela-platform'; // same org as src/lib/platform/secrets.ts
+const USAGE_KEY = 'credit_usage_v1';
+const RATE_KEY = 'rate_limits_v1';
+
+const zeroPools = (): CreditPools => ({ text: 0, images: 0, renders: 0 });
+const POOL_NAMES: (keyof CreditPools)[] = ['text', 'images', 'renders'];
+
+// ---------------------------------------------------------------------
+// Platform document access
+// ---------------------------------------------------------------------
+
+async function platformOrgId(): Promise<string> {
+  const supabase = createServiceClient();
+  const { data: existing } = await supabase
+    .from('organizations')
+    .select('id')
+    .eq('slug', PLATFORM_ORG_SLUG)
+    .maybeSingle();
+  if (existing?.id) return existing.id as string;
+  const { data: created, error } = await supabase
+    .from('organizations')
+    .insert({ name: 'Zreela Platform', slug: PLATFORM_ORG_SLUG })
+    .select('id')
+    .single();
+  if (error || !created) {
+    throw new Error(`platform org setup failed: ${error?.message ?? 'unknown'}`);
+  }
+  return created.id as string;
+}
+
+async function readPlatformFlags(): Promise<Record<string, unknown>> {
+  const supabase = createServiceClient();
+  const orgId = await platformOrgId();
+  const { data } = await supabase
+    .from('feature_flags')
+    .select('flags')
+    .eq('organization_id', orgId)
+    .maybeSingle();
+  return (data?.flags ?? {}) as Record<string, unknown>;
+}
+
+async function writePlatformFlagsKey(key: string, value: unknown): Promise<void> {
+  const supabase = createServiceClient();
+  const orgId = await platformOrgId();
+  const { data } = await supabase
+    .from('feature_flags')
+    .select('flags')
+    .eq('organization_id', orgId)
+    .maybeSingle();
+  const flags = { ...((data?.flags ?? {}) as Record<string, unknown>), [key]: value };
+  const { error } = await supabase
+    .from('feature_flags')
+    .upsert({ organization_id: orgId, flags }, { onConflict: 'organization_id' });
+  if (error) throw new Error(`credit store write failed: ${error.message}`);
+}
+
+// ---------------------------------------------------------------------
+// Plans
+// ---------------------------------------------------------------------
+
+/** Plan ids used by the pre-2026-12 registration ladder. */
+const LEGACY_PLAN_ALIASES: Record<string, PlanId> = {
+  professional: 'creator',
+};
+
+export async function getOrgPlan(organizationId: string): Promise<PlanTier> {
+  const supabase = createServiceClient();
+  const { data } = await supabase
+    .from('organizations')
+    .select('plan')
+    .eq('id', organizationId)
+    .maybeSingle();
+  const raw = String(data?.plan ?? 'free').toLowerCase();
+  return getPlan(LEGACY_PLAN_ALIASES[raw] ?? (raw as PlanId));
+}
+
+// ---------------------------------------------------------------------
+// Usage periods
+// ---------------------------------------------------------------------
+
+interface OrgUsage {
+  period: string; // 'YYYY-MM' (UTC)
+  carried: CreditPools; // rollover allowance carried into this period
+  used: CreditPools;
+  updatedAt: string;
+}
+
+type UsageDoc = Record<string, OrgUsage>;
+
+function periodOf(d = new Date()): string {
+  return d.toISOString().slice(0, 7);
+}
+
+function previousPeriod(period: string): string {
+  const [y, m] = period.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
+}
+
+/** Bring a stored record into the current period, applying rollover. */
+function rollRecord(plan: PlanTier, rec: OrgUsage | undefined, now = new Date()): OrgUsage {
+  const period = periodOf(now);
+  if (!rec) {
+    return { period, carried: zeroPools(), used: zeroPools(), updatedAt: now.toISOString() };
+  }
+  if (rec.period === period) return rec;
+  const carried = zeroPools();
+  if (plan.priceNgnMonthly > 0 && rec.period === previousPeriod(period)) {
+    for (const pool of POOL_NAMES) {
+      const unused = Math.max(
+        0,
+        plan.credits[pool] + (rec.carried?.[pool] ?? 0) - (rec.used?.[pool] ?? 0)
+      );
+      carried[pool] = Math.min(unused, plan.credits[pool]);
+    }
+  }
+  return { period, carried, used: zeroPools(), updatedAt: now.toISOString() };
+}
+
+export interface CreditBalance {
+  planId: PlanId;
+  planName: string;
+  period: string;
+  allowance: CreditPools;
+  used: CreditPools;
+  remaining: CreditPools;
+}
+
+function toBalance(plan: PlanTier, rec: OrgUsage): CreditBalance {
+  const allowance: CreditPools = {
+    text: plan.credits.text + rec.carried.text,
+    images: plan.credits.images + rec.carried.images,
+    renders: plan.credits.renders + rec.carried.renders,
+  };
+  return {
+    planId: plan.id,
+    planName: plan.name,
+    period: rec.period,
+    allowance,
+    used: { ...rec.used },
+    remaining: {
+      text: Math.max(0, allowance.text - rec.used.text),
+      images: Math.max(0, allowance.images - rec.used.images),
+      renders: Math.max(0, allowance.renders - rec.used.renders),
+    },
+  };
+}
+
+async function loadUsage(
+  organizationId: string
+): Promise<{ plan: PlanTier; doc: UsageDoc; rec: OrgUsage }> {
+  const plan = await getOrgPlan(organizationId);
+  const flags = await readPlatformFlags();
+  const doc = { ...((flags[USAGE_KEY] as UsageDoc) ?? {}) };
+  const rec = rollRecord(plan, doc[organizationId]);
+  return { plan, doc, rec };
+}
+
+/** Current server-side balance, or null in local (unconfigured) mode. */
+export async function getCreditBalance(
+  organizationId: string
+): Promise<CreditBalance | null> {
+  if (!isSupabaseConfigured()) return null;
+  const { plan, rec } = await loadUsage(organizationId);
+  return toBalance(plan, rec);
+}
+
+/**
+ * Pre-flight check: does the organisation's remaining balance cover the
+ * cost? Returns null in local mode (always allowed) and otherwise
+ * whether the action may proceed, with the balance either way.
+ */
+export async function checkCredits(
+  organizationId: string,
+  cost: Partial<CreditPools>
+): Promise<{ sufficient: boolean; balance: CreditBalance } | null> {
+  if (!isSupabaseConfigured()) return null;
+  const { plan, rec } = await loadUsage(organizationId);
+  const balance = toBalance(plan, rec);
+  const sufficient = POOL_NAMES.every(
+    (pool) => (cost[pool] ?? 0) <= balance.remaining[pool]
+  );
+  return { sufficient, balance };
+}
+
+/**
+ * Record usage after a successful action. Always records (see the
+ * module header) and returns the new balance, or null in local mode.
+ */
+export async function chargeCredits(
+  organizationId: string,
+  cost: Partial<CreditPools>
+): Promise<CreditBalance | null> {
+  if (!isSupabaseConfigured()) return null;
+  const { plan, doc, rec } = await loadUsage(organizationId);
+  rec.used = {
+    text: rec.used.text + (cost.text ?? 0),
+    images: rec.used.images + (cost.images ?? 0),
+    renders: rec.used.renders + (cost.renders ?? 0),
+  };
+  rec.updatedAt = new Date().toISOString();
+  doc[organizationId] = rec;
+  await writePlatformFlagsKey(USAGE_KEY, doc);
+  return toBalance(plan, rec);
+}
+
+/** Best-effort give-back (e.g. a queued render that later failed). */
+export async function refundCredits(
+  organizationId: string,
+  cost: Partial<CreditPools>
+): Promise<void> {
+  if (!isSupabaseConfigured()) return;
+  try {
+    const { doc, rec } = await loadUsage(organizationId);
+    if (rec.period !== periodOf()) return; // only same-period refunds
+    rec.used = {
+      text: Math.max(0, rec.used.text - (cost.text ?? 0)),
+      images: Math.max(0, rec.used.images - (cost.images ?? 0)),
+      renders: Math.max(0, rec.used.renders - (cost.renders ?? 0)),
+    };
+    rec.updatedAt = new Date().toISOString();
+    doc[organizationId] = rec;
+    await writePlatformFlagsKey(USAGE_KEY, doc);
+  } catch {
+    // Refunds never break the caller's flow.
+  }
+}
+
+// ---------------------------------------------------------------------
+// Rate limiting (fixed window, per organisation)
+// ---------------------------------------------------------------------
+
+export type MeteredAction = 'story-create' | 'storyboard' | 'render';
+
+const RATE_LIMITS: Record<MeteredAction, { limit: number; windowMs: number }> = {
+  'story-create': { limit: 6, windowMs: 60_000 },
+  storyboard: { limit: 4, windowMs: 60_000 },
+  render: { limit: 6, windowMs: 60_000 },
+};
+
+interface RateBucket {
+  windowStart: number;
+  count: number;
+}
+
+type RateDoc = Record<string, RateBucket>;
+
+export async function checkRateLimit(
+  organizationId: string,
+  action: MeteredAction
+): Promise<{ allowed: boolean; retryAfterSeconds: number }> {
+  if (!isSupabaseConfigured()) return { allowed: true, retryAfterSeconds: 0 };
+  const { limit, windowMs } = RATE_LIMITS[action];
+  const now = Date.now();
+  const flags = await readPlatformFlags();
+  const doc: RateDoc = { ...((flags[RATE_KEY] as RateDoc) ?? {}) };
+  const key = `${organizationId}:${action}`;
+  let bucket = doc[key];
+  if (!bucket || now - bucket.windowStart >= windowMs) {
+    bucket = { windowStart: now, count: 0 };
+  }
+  bucket.count += 1;
+  doc[key] = bucket;
+  // Prune long-dead buckets so the shared document stays small.
+  for (const k of Object.keys(doc)) {
+    if (now - doc[k].windowStart >= windowMs * 10) delete doc[k];
+  }
+  await writePlatformFlagsKey(RATE_KEY, doc);
+  if (bucket.count > limit) {
+    return {
+      allowed: false,
+      retryAfterSeconds: Math.max(1, Math.ceil((bucket.windowStart + windowMs - now) / 1000)),
+    };
+  }
+  return { allowed: true, retryAfterSeconds: 0 };
+}

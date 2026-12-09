@@ -11,6 +11,8 @@ import { getStoryById, saveStory } from '@/lib/story/service-store';
 import { createServiceClient } from '@/lib/supabase/service';
 import { ensureBucket, RENDERS_BUCKET } from '@/lib/story/image-store';
 import { workerAuthorized } from '@/lib/story/worker-auth';
+import { CREDIT_COSTS } from '@/config/pricing';
+import { refundCredits } from '@/lib/credits/server';
 
 export const runtime = 'nodejs';
 
@@ -76,6 +78,11 @@ export async function POST(
 
     if (action === 'fail') {
       const body = (await request.json().catch(() => ({}))) as { error?: string };
+      // A charged enqueue that never produced a film gives its render
+      // credit back. Best-effort: refundCredits never throws.
+      if (story.renderJob?.charged) {
+        await refundCredits(story.organization_id, { renders: CREDIT_COSTS.render });
+      }
       const saved = await saveStory({
         ...story,
         status: 'storyboard_ready',
@@ -84,6 +91,7 @@ export async function POST(
           state: 'failed',
           finishedAt: new Date().toISOString(),
           error: String(body.error || 'Render failed').slice(0, 500),
+          charged: false, // refund (above) settles the charge exactly once
         },
       });
       return NextResponse.json({ success: true, data: saved, error: null });

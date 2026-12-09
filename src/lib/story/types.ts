@@ -42,6 +42,9 @@ export interface RenderJob {
   startedAt?: string;
   finishedAt?: string;
   error?: string;
+  /** True when the enqueue already charged a render credit; a worker
+   *  failure refunds it (see the internal render-jobs fail action). */
+  charged?: boolean;
 }
 
 export interface StoryScene {

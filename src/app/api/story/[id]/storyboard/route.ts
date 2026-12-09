@@ -5,6 +5,22 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getStory, saveStory } from '@/lib/story/store';
 import { requireStoryAccess } from '@/lib/story/access';
 import { generateSceneImage } from '@/lib/story/storyboard';
+import { CREDIT_COSTS } from '@/config/pricing';
+import { chargeCredits, checkCredits, checkRateLimit } from '@/lib/credits/server';
+
+function tooManyRequests(retryAfterSeconds: number) {
+  return NextResponse.json(
+    { success: false, data: null, error: 'Too many requests — please wait a moment and try again' },
+    { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } }
+  );
+}
+
+function creditsUsedUp() {
+  return NextResponse.json(
+    { success: false, data: null, error: "Your plan's credits for this period are used up" },
+    { status: 402 }
+  );
+}
 
 export const runtime = 'nodejs';
 // AI generation can take a while per scene; scenes run in parallel.
@@ -18,6 +34,9 @@ export async function POST(
   if (!access.ok) return access.response;
 
   try {
+    const rate = await checkRateLimit(access.organizationId, 'storyboard');
+    if (!rate.allowed) return tooManyRequests(rate.retryAfterSeconds);
+
     const { id } = await context.params;
     const found = await getStory(id, access.organizationId);
     if (!found) {
@@ -30,6 +49,22 @@ export async function POST(
     const body = await request.json().catch(() => ({}));
     const regenerateAll = Boolean((body as any)?.all);
     const sceneNumber = (body as any)?.sceneNumber as number | undefined;
+
+    // Metering: one image credit per scene this call will (re)generate.
+    // Checked up front so an over-balance call refuses before any
+    // provider work runs.
+    const isTargeted = (s: (typeof story.scenes)[number]) =>
+      sceneNumber ? s.sceneNumber === sceneNumber : regenerateAll || !s.imageUrl;
+    const targetedNumbers = new Set(
+      story.scenes.filter(isTargeted).map((s) => s.sceneNumber)
+    );
+    const targetedCount = targetedNumbers.size;
+    if (targetedCount > 0) {
+      const creditCheck = await checkCredits(access.organizationId, {
+        images: targetedCount * CREDIT_COSTS.image,
+      });
+      if (creditCheck && !creditCheck.sufficient) return creditsUsedUp();
+    }
 
     // Limited concurrency: the free generation route rate-limits bursts,
     // so scenes are produced two at a time (each with its own retries).
@@ -62,7 +97,21 @@ export async function POST(
       renderedFile: null,
       status: scenes.every((s) => s.imageUrl) ? 'storyboard_ready' : story.status,
     });
-    return NextResponse.json({ success: true, data: saved, error: null });
+    const generatedCount = scenes.filter(
+      (s) => targetedNumbers.has(s.sceneNumber) && s.imageUrl
+    ).length;
+    const balance =
+      generatedCount > 0
+        ? await chargeCredits(access.organizationId, {
+            images: generatedCount * CREDIT_COSTS.image,
+          })
+        : null;
+    return NextResponse.json({
+      success: true,
+      data: saved,
+      meta: balance ? { credits: balance } : undefined,
+      error: null,
+    });
   } catch (err) {
     console.error('Error building storyboard:', err);
     return NextResponse.json(
