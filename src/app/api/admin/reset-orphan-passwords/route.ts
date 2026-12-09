@@ -3,15 +3,16 @@
 // Location: src/app/api/admin/reset-orphan-passwords/route.ts
 //
 // Temporary. Not linked from any UI. It refuses (404) unless the
-// ORPHAN_PW_RESET_SECRET environment variable is set AND the caller
-// presents the same value in the x-reset-secret header. It sets new
+// caller presents the one-off secret in the x-reset-secret header —
+// only the SHA-256 hash of that secret is stored here, never the
+// secret itself. It sets new
 // passwords (supplied in the request body) for exactly the two named
 // test accounts via the Supabase admin API and reports per-account
 // success booleans only — no passwords are echoed or logged.
 // REMOVE THIS ROUTE once the verification run is done.
 
 import { NextRequest, NextResponse } from 'next/server';
-import { timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServiceClient } from '@/lib/supabase/service';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 
@@ -24,13 +25,16 @@ function notFound() {
   return NextResponse.json({ success: false, data: null, error: 'Not found' }, { status: 404 });
 }
 
+const SECRET_SHA256 = '63b6ac7449ad60ac8ae82b961d50f2345566d94579a1a75b8b05d1febf4a6c3b';
+
 export async function POST(request: NextRequest) {
-  const secret = process.env.ORPHAN_PW_RESET_SECRET;
-  if (!secret || !isSupabaseConfigured()) {
+  if (!isSupabaseConfigured()) {
     return notFound();
   }
-  const presented = Buffer.from(request.headers.get('x-reset-secret') ?? '');
-  const expected = Buffer.from(secret);
+  const presented = createHash('sha256')
+    .update(request.headers.get('x-reset-secret') ?? '')
+    .digest();
+  const expected = Buffer.from(SECRET_SHA256, 'hex');
   if (presented.length !== expected.length || !timingSafeEqual(presented, expected)) {
     return notFound();
   }
