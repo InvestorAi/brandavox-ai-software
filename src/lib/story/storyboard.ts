@@ -87,6 +87,8 @@ export function imageForPrompt(prompt: string, aspect: AspectRatio = '16:9'): st
 export interface GeneratedSceneImage {
   url: string;
   source: SceneImageSource;
+  /** Model that actually served the image, when generation produced it. */
+  model?: string;
 }
 
 const FETCH_TIMEOUT_MS = 20_000;
@@ -133,11 +135,19 @@ async function paceGeneration(): Promise<void> {
 
 /**
  * Pollinations token, when the owner has saved one in Super Admin →
- * AI Provider (or set POLLINATIONS_API_TOKEN in env). A registered
- * token removes the free-tier watermark (nologo is honoured for
- * registered users) and raises rate limits; without one, generation
- * runs on the anonymous tier exactly as before. Server-side only —
- * the token is sent as a Bearer header and never reaches clients.
+ * AI Provider (or set POLLINATIONS_API_TOKEN in env). Server-side
+ * only — the token is sent as a Bearer header and never reaches
+ * clients.
+ *
+ * Verified 2026-12-11: the legacy image.pollinations.ai endpoint
+ * IGNORES the current enter.pollinations.ai sk_ keys — Bearer auth
+ * there changes nothing and every image keeps the watermark (the
+ * old auth.pollinations.ai token system that honoured nologo on
+ * that host is deprecated). The key is only honoured on the current
+ * gen.pollinations.ai API, where nologo=true removes the watermark
+ * and generation is charged in pollen (quest pollen counts; a $0
+ * balance is refused). So: token saved → gen API, quality-first
+ * models; no token → legacy anonymous tier, watermark and all.
  */
 async function pollinationsToken(): Promise<string | null> {
   try {
@@ -151,30 +161,128 @@ async function pollinationsToken(): Promise<string | null> {
   return env && env.length > 10 ? env : null;
 }
 
-/** PRIMARY — AI generation via Pollinations (token when configured). */
+/** Account-level refusal from the keyed Pollinations API (no pollen
+ * balance, or key rejected). Surfaced honestly to the Image studio
+ * instead of silently falling back to watermarked anonymous output;
+ * storyboard scenes catch it and fall through to stock as before. */
+export class PollinationsAccountError extends Error {
+  kind: 'balance' | 'auth';
+  constructor(kind: 'balance' | 'auth', message: string) {
+    super(message);
+    this.kind = kind;
+  }
+}
+
+type GenResult = { bytes: Buffer; contentType: string; model: string };
+
+async function fetchGenImage(
+  url: string,
+  token: string
+): Promise<GenResult | { status: number; body: string }> {
+  try {
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(GENERATION_TIMEOUT_MS),
+      headers: {
+        'User-Agent': 'Zreela-Storyboard/1.0 (story image production)',
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    const contentType = res.headers.get('content-type') || '';
+    if (!res.ok || !contentType.startsWith('image/')) {
+      return { status: res.status, body: (await res.text().catch(() => '')).slice(0, 500) };
+    }
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.byteLength === 0 || buf.byteLength > MAX_IMAGE_BYTES) {
+      return { status: 502, body: 'empty or oversized image' };
+    }
+    return { bytes: buf, contentType, model: '' };
+  } catch (err) {
+    return { status: 0, body: err instanceof Error ? err.message : 'network error' };
+  }
+}
+
+/**
+ * PRIMARY — AI generation via Pollinations.
+ *
+ * With a saved token: the current gen.pollinations.ai API (the only
+ * host that honours enter.pollinations.ai keys + nologo), quality-
+ * first model ladder — FLUX 1.1 Pro, then FLUX.2 Flex, then
+ * Z-Image Turbo as last resort. All three accept quest pollen.
+ * Account refusals (no balance / key rejected) throw
+ * PollinationsAccountError: silently serving a watermarked legacy
+ * image instead would hide exactly the problem the owner paid
+ * attention to. Transient failures retry with backoff.
+ *
+ * Without a token: the legacy anonymous endpoint, flux only (the
+ * old flux/turbo alternation put half of all images on the weaker
+ * turbo model — owner quality complaint 2026-12-11).
+ */
 async function generateWithPollinations(
   prompt: string,
   aspect: AspectRatio,
   seed: number,
   maxAttempts = 4
-): Promise<{ bytes: Buffer; contentType: string } | null> {
+): Promise<GenResult | null> {
   const portrait = aspect === '9:16' || aspect === '4:5';
   const square = aspect === '1:1';
-  const width = square ? 1024 : portrait ? 720 : 1280;
-  const height = square ? 1024 : portrait ? 1280 : 720;
-  // The anonymous generation route rate-limits bursts (HTTP 402/429
-  // under parallel load — verified 2026-12-09): pace every attempt,
-  // retry with exponential backoff + jitter, alternate the flux/turbo
-  // models (separate capacity on the same service) and vary the seed
-  // so a retry is never the identical request that just failed.
-  // A second no-key generation provider was re-tested 2026-12-09 and
-  // none verified live: Perchance's API sits behind a Cloudflare
-  // challenge, gen.pollinations.ai now requires a key (401), and the
-  // public FLUX.1-schnell Hugging Face Space errors on anonymous API
-  // calls — so pacing/retries carry this tier for now.
-  const MODELS = ['flux', 'turbo'];
+  const width = square ? 1280 : portrait ? (aspect === '4:5' ? 1152 : 864) : 1536;
+  const height = square ? 1280 : portrait ? (aspect === '4:5' ? 1440 : 1536) : 864;
   const token = await pollinationsToken();
-  const authHeaders = token ? { Authorization: `Bearer ${token}` } : undefined;
+
+  if (token) {
+    const MODELS = [
+      'black-forest-labs/flux.1.1-pro',
+      'black-forest-labs/flux.1.1-pro',
+      'black-forest-labs/flux.2-flex',
+      'tongyi-mai/z-image-turbo',
+      'tongyi-mai/z-image-turbo',
+      'black-forest-labs/flux.1-schnell',
+    ];
+    let lastStatus = 0;
+    for (let attempt = 0; attempt < Math.min(maxAttempts, MODELS.length); attempt++) {
+      if (attempt > 0) {
+        const backoff = Math.min(12_000, 2000 * 2 ** (attempt - 1));
+        const jitter = Math.floor(backoff * 0.3 * Math.random());
+        await new Promise((r) => setTimeout(r, backoff + jitter));
+      }
+      await paceGeneration();
+      const model = MODELS[attempt];
+      const url =
+        `https://gen.pollinations.ai/image/${encodeURIComponent(prompt)}` +
+        `?width=${width}&height=${height}&nologo=true&private=true` +
+        `&model=${encodeURIComponent(model)}` +
+        `&seed=${(seed + attempt * 7919) % 100000}`;
+      const result = await fetchGenImage(url, token);
+      if ('bytes' in result) return { ...result, model };
+      lastStatus = result.status;
+      const body = result.body.toLowerCase();
+      if (result.status === 401) {
+        throw new PollinationsAccountError(
+          'auth',
+          'The saved Pollinations key was rejected. Check the key in Super Admin → AI Provider.'
+        );
+      }
+      if (
+        result.status === 402 ||
+        result.status === 403 ||
+        body.includes('insufficient') ||
+        body.includes('balance') ||
+        body.includes('pollen')
+      ) {
+        throw new PollinationsAccountError(
+          'balance',
+          'The Pollinations account has no pollen balance, so keyed generation was refused. ' +
+            'Claim the free quest pollen in the Pollinations dashboard (Quests) or top up — ' +
+            'nothing was charged here.'
+        );
+      }
+      // Transient (429/5xx/network): retry down the ladder.
+    }
+    console.error(`Pollinations gen API failed after retries (last status ${lastStatus})`);
+    return null;
+  }
+
+  // Anonymous legacy tier (watermarked). Flux only, paced retries.
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     if (attempt > 0) {
       const backoff = Math.min(12_000, 2000 * 2 ** (attempt - 1));
@@ -185,10 +293,9 @@ async function generateWithPollinations(
     const url =
       `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}` +
       `?width=${width}&height=${height}&nologo=true` +
-      `&model=${MODELS[attempt % MODELS.length]}` +
-      `&seed=${(seed + attempt * 7919) % 100000}`;
-    const result = await fetchImageBytes(url, GENERATION_TIMEOUT_MS, authHeaders);
-    if (result) return result;
+      `&model=flux&seed=${(seed + attempt * 7919) % 100000}`;
+    const result = await fetchImageBytes(url, GENERATION_TIMEOUT_MS);
+    if (result) return { ...result, model: 'flux (anonymous tier)' };
   }
   return null;
 }
@@ -369,11 +476,28 @@ export async function generateStudioImage(args: {
   organizationId: string;
 }): Promise<GeneratedSceneImage | null> {
   const seed = Math.floor(Math.random() * 100000);
-  // Single user-facing image: more attempts than a storyboard scene
-  // (alternating flux/turbo, backoff, varied seed inside).
-  const gen = await generateWithPollinations(args.prompt, args.aspect, seed, 6).catch(() => null);
+  // Realism enhancement (owner quality complaint 2026-12-11): plain
+  // short prompts on fast models produced dated, defective results.
+  // Append photographic detail cues server-side without changing the
+  // user's subject — skipped when they asked for a non-photo style.
+  const styled = /\b(cartoon|anime|illustration|painting|drawing|sketch|3d render|pixel art|logo|icon)\b/i.test(
+    args.prompt
+  );
+  const prompt = styled
+    ? args.prompt
+    : `${args.prompt}, photorealistic, ultra-detailed, natural anatomy, ` +
+      `realistic hands and faces, sharp focus, natural lighting, ` +
+      `true-to-life colours, high resolution photograph`;
+  // Single user-facing image: full quality-first ladder. Account
+  // refusals (no pollen / key rejected) propagate so the route can
+  // say exactly what is wrong instead of serving a watermarked
+  // anonymous image as if the key worked.
+  const gen = await generateWithPollinations(prompt, args.aspect, seed, 6).catch((err) => {
+    if (err instanceof PollinationsAccountError) throw err;
+    return null;
+  });
   if (!gen) return null;
   const objectPath = `studio/${args.organizationId}/${Date.now()}-${seed}.jpg`;
   const url = await storeImage(STORY_IMAGES_BUCKET, objectPath, gen.bytes, gen.contentType);
-  return { url, source: 'ai' };
+  return { url, source: 'ai', model: gen.model };
 }

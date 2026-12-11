@@ -196,12 +196,12 @@ export default function AiProviderAdminPage() {
       <ProviderKeyCard
         provider="pollinations"
         title="Pollinations — image generation"
-        description="Image generation runs on Pollinations. A registered token removes the free-tier watermark and raises the rate limits; without one, images still generate on the anonymous tier."
+        description="Image generation runs on Pollinations. With a saved key it uses your Pollinations account (no watermark, higher-quality models) and is charged in pollen — free quest pollen counts, but a zero balance is refused. Without a key, images generate on the anonymous tier (watermarked)."
         fieldLabel="Pollinations API token"
         placeholder="Paste the token from your Pollinations account"
         configuredText="A Pollinations token is configured — image generation uses your account"
         notConfiguredText="No Pollinations token configured yet — image generation runs on the anonymous free tier (watermarked, slower)."
-        savedText="Token saved. Image generation now uses your Pollinations account — no watermark."
+        savedText="Token saved. Image generation now uses your Pollinations account — no watermark, charged in pollen (claim free quest pollen if your balance is zero)."
         onDenied={() => setDenied(true)}
       />
     </div>

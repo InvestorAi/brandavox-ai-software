@@ -10,7 +10,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { requireStoryAccess } from '@/lib/story/access';
-import { generateStudioImage } from '@/lib/story/storyboard';
+import { generateStudioImage, PollinationsAccountError } from '@/lib/story/storyboard';
 import type { AspectRatio } from '@/lib/story/types';
 import { CREDIT_COSTS } from '@/config/pricing';
 import { chargeCredits, checkCredits, checkRateLimit } from '@/lib/credits/server';
@@ -60,11 +60,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const image = await generateStudioImage({
-      prompt,
-      aspect,
-      organizationId: access.organizationId,
-    });
+    let image;
+    try {
+      image = await generateStudioImage({
+        prompt,
+        aspect,
+        organizationId: access.organizationId,
+      });
+    } catch (err) {
+      if (err instanceof PollinationsAccountError) {
+        return NextResponse.json(
+          { success: false, data: null, error: err.message },
+          { status: 502 }
+        );
+      }
+      throw err;
+    }
     if (!image) {
       return NextResponse.json(
         {
@@ -81,7 +92,7 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json({
       success: true,
-      data: { url: image.url, source: image.source, prompt, aspect },
+      data: { url: image.url, source: image.source, model: image.model ?? null, prompt, aspect },
       meta: balance ? { credits: balance } : undefined,
       error: null,
     });
