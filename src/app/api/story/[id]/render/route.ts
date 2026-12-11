@@ -63,8 +63,13 @@ export async function POST(
     });
     if (creditCheck && !creditCheck.sufficient) return creditsUsedUp();
 
+    // Free-plan renders carry the Zreela watermark overlay; paid
+    // plans render clean (pricing.ts features.noWatermark).
+    const { watermarkRequiredForOrg } = await import('@/lib/story/watermark');
+    const watermark = await watermarkRequiredForOrg(access.organizationId);
+
     if (process.env.ZREELA_RENDER_MODE === 'local') {
-      const result = await renderMp4(story);
+      const result = await renderMp4(story, { watermark });
       const saved = await saveStory({
         ...story,
         renderedFile: `${story.id}.mp4`,
@@ -89,7 +94,12 @@ export async function POST(
 
     const saved = await saveStory({
       ...story,
-      renderJob: { state: 'queued', requestedAt: new Date().toISOString(), charged: true },
+      renderJob: {
+        state: 'queued',
+        requestedAt: new Date().toISOString(),
+        charged: true,
+        watermark,
+      },
     });
     const balance = await chargeCredits(access.organizationId, {
       renders: CREDIT_COSTS.render,

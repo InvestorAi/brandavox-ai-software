@@ -187,6 +187,7 @@ export default function ImageGeneratorPage() {
 
             <div className="text-[9px] text-text-muted font-mono bg-background/50 border border-border-custom/40 p-2.5 rounded-sm leading-relaxed">
               Cost: 1 image credit, charged only when an image is delivered. Generation can take up to a minute.
+              Free-plan images carry a Zreela watermark; paid plans remove it.
             </div>
 
             <button

@@ -60,12 +60,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const { watermarkRequiredForOrg } = await import('@/lib/story/watermark');
+    const watermark = await watermarkRequiredForOrg(access.organizationId);
+
     let image;
     try {
       image = await generateStudioImage({
         prompt,
         aspect,
         organizationId: access.organizationId,
+        watermark,
       });
     } catch (err) {
       if (err instanceof PollinationsAccountError) {
@@ -92,7 +96,14 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json({
       success: true,
-      data: { url: image.url, source: image.source, model: image.model ?? null, prompt, aspect },
+      data: {
+        url: image.url,
+        source: image.source,
+        model: image.model ?? null,
+        watermarked: image.watermarked ?? false,
+        prompt,
+        aspect,
+      },
       meta: balance ? { credits: balance } : undefined,
       error: null,
     });

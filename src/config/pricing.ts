@@ -52,6 +52,7 @@ export interface PlanTier {
     renders: boolean; // finished-video rendering/export
     translation: boolean;
     nicheLibrary: boolean; // curated niche + hook-formula library
+    noWatermark: boolean; // generated images/videos carry no Zreela watermark
   };
 }
 
@@ -73,6 +74,7 @@ export const PLANS: PlanTier[] = [
       renders: true,
       translation: false,
       nicheLibrary: true,
+      noWatermark: false,
     },
   },
   {
@@ -92,6 +94,7 @@ export const PLANS: PlanTier[] = [
       renders: true,
       translation: true,
       nicheLibrary: true,
+      noWatermark: true,
     },
   },
   {
@@ -111,6 +114,7 @@ export const PLANS: PlanTier[] = [
       renders: true,
       translation: true,
       nicheLibrary: true,
+      noWatermark: true,
     },
   },
   {
@@ -130,6 +134,7 @@ export const PLANS: PlanTier[] = [
       renders: true,
       translation: true,
       nicheLibrary: true,
+      noWatermark: true,
     },
   },
   {
@@ -149,6 +154,7 @@ export const PLANS: PlanTier[] = [
       renders: true,
       translation: true,
       nicheLibrary: true,
+      noWatermark: true,
     },
   },
 ];

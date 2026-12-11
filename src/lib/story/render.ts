@@ -165,7 +165,10 @@ async function fetchSceneImage(rawUrl: string, sceneIndex: number): Promise<Buff
   return buf;
 }
 
-export async function renderMp4(project: StoryProject): Promise<RenderResult> {
+export async function renderMp4(
+  project: StoryProject,
+  opts?: { watermark?: boolean }
+): Promise<RenderResult> {
   const plan = buildRenderPlan(project);
   const { width, height } = plan;
   const outDir = rendersDir();
@@ -204,24 +207,57 @@ export async function renderMp4(project: StoryProject): Promise<RenderResult> {
     const joined = path.join(tmp, 'joined.mp4');
     await runFfmpeg(['-y', '-f', 'concat', '-safe', '0', '-i', 'list.txt', '-c', 'copy', 'joined.mp4'], tmp);
 
-    // 4. Burn captions + add silent audio track (fall back to no captions if the subtitle burn fails)
+    // 4. Burn captions + add silent audio track (fall back to no captions if the subtitle burn fails).
+    // Free-plan renders also carry the Zreela watermark overlay
+    // (bottom-right, same stamp as generated images — watermark.ts).
+    // The overlay is a plan gate, so it is never dropped silently:
+    // if every filter pass fails, the render fails.
     fs.writeFileSync(path.join(tmp, 'subs.srt'), buildSrt(project), 'utf-8');
     const finalFile = renderedPath(project.id);
     let captionsBurned = true;
+    const watermark = Boolean(opts?.watermark);
+    if (watermark) {
+      const { watermarkStampPng } = await import('./watermark');
+      fs.writeFileSync(path.join(tmp, 'watermark.png'), await watermarkStampPng(width));
+    }
+    const margin = Math.round(Math.max(12, width * 0.022));
+    const overlayFilter = `overlay=W-w-${margin}:H-h-${margin}`;
+    const subtitleFilter =
+      "subtitles=subs.srt:force_style='FontName=DejaVu Sans,FontSize=17,PrimaryColour=&HFFFFFF,OutlineColour=&H80000000,BorderStyle=1,Outline=2,Shadow=0,Alignment=2,MarginV=36'";
     const baseArgs = ['-y', '-i', 'joined.mp4', '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo'];
+    const encodeArgs = ['-c:v', 'libx264', '-preset', 'veryfast', '-c:a', 'aac', '-shortest', 'out.mp4'];
     try {
-      await runFfmpeg(
-        [
-          ...baseArgs,
-          '-vf',
-          "subtitles=subs.srt:force_style='FontName=DejaVu Sans,FontSize=17,PrimaryColour=&HFFFFFF,OutlineColour=&H80000000,BorderStyle=1,Outline=2,Shadow=0,Alignment=2,MarginV=36'",
-          '-c:v', 'libx264', '-preset', 'veryfast', '-c:a', 'aac', '-shortest', 'out.mp4',
-        ],
-        tmp
-      );
+      if (watermark) {
+        await runFfmpeg(
+          [
+            ...baseArgs,
+            '-i', 'watermark.png',
+            '-filter_complex', `[0:v]${subtitleFilter}[cap];[cap][2:v]${overlayFilter}[v]`,
+            '-map', '[v]', '-map', '1:a',
+            ...encodeArgs,
+          ],
+          tmp
+        );
+      } else {
+        await runFfmpeg([...baseArgs, '-vf', subtitleFilter, ...encodeArgs], tmp);
+      }
     } catch {
       captionsBurned = false;
-      await runFfmpeg([...baseArgs, '-c:v', 'copy', '-c:a', 'aac', '-shortest', 'out.mp4'], tmp);
+      if (watermark) {
+        // Captions failed; the watermark overlay must still land.
+        await runFfmpeg(
+          [
+            ...baseArgs,
+            '-i', 'watermark.png',
+            '-filter_complex', `[0:v][2:v]${overlayFilter}[v]`,
+            '-map', '[v]', '-map', '1:a',
+            ...encodeArgs,
+          ],
+          tmp
+        );
+      } else {
+        await runFfmpeg([...baseArgs, '-c:v', 'copy', '-c:a', 'aac', '-shortest', 'out.mp4'], tmp);
+      }
     }
     fs.copyFileSync(path.join(tmp, 'out.mp4'), finalFile);
     void joined;

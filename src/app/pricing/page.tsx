@@ -34,6 +34,7 @@ const FEATURE_ROWS: { key: keyof PlanTier['features']; label: string }[] = [
   { key: 'renders', label: 'Finished video renders' },
   { key: 'translation', label: 'Script translation' },
   { key: 'nicheLibrary', label: 'Niche & template library' },
+  { key: 'noWatermark', label: 'No watermark on images & videos' },
 ];
 
 const formatCredits = (n: number): string =>

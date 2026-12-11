@@ -45,6 +45,10 @@ export interface RenderJob {
   /** True when the enqueue already charged a render credit; a worker
    *  failure refunds it (see the internal render-jobs fail action). */
   charged?: boolean;
+  /** True when the rendered video must carry the Zreela watermark
+   *  overlay (Free plan at enqueue time — see watermark.ts). The
+   *  render worker reads this flag; absent means no overlay. */
+  watermark?: boolean;
 }
 
 export interface StoryScene {

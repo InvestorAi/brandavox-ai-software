@@ -89,6 +89,8 @@ export interface GeneratedSceneImage {
   source: SceneImageSource;
   /** Model that actually served the image, when generation produced it. */
   model?: string;
+  /** True when the Zreela watermark was baked into the stored image. */
+  watermarked?: boolean;
 }
 
 const FETCH_TIMEOUT_MS = 20_000;
@@ -474,6 +476,8 @@ export async function generateStudioImage(args: {
   prompt: string;
   aspect: AspectRatio;
   organizationId: string;
+  /** Bake the Zreela watermark into the stored image (Free plan). */
+  watermark?: boolean;
 }): Promise<GeneratedSceneImage | null> {
   const seed = Math.floor(Math.random() * 100000);
   // Realism enhancement (owner quality complaint 2026-12-11): plain
@@ -497,7 +501,18 @@ export async function generateStudioImage(args: {
     return null;
   });
   if (!gen) return null;
+  // Watermark before storing so the download carries the stamp too
+  // (owner directive 2026-12-11; Free plan only — see watermark.ts).
+  // A watermarking failure propagates: serving the clean image to a
+  // watermark-required plan would silently break the plan gate.
+  let bytes = gen.bytes;
+  let contentType = gen.contentType;
+  if (args.watermark) {
+    const { applyWatermarkToImage } = await import('./watermark');
+    bytes = await applyWatermarkToImage(gen.bytes);
+    contentType = 'image/jpeg';
+  }
   const objectPath = `studio/${args.organizationId}/${Date.now()}-${seed}.jpg`;
-  const url = await storeImage(STORY_IMAGES_BUCKET, objectPath, gen.bytes, gen.contentType);
-  return { url, source: 'ai', model: gen.model };
+  const url = await storeImage(STORY_IMAGES_BUCKET, objectPath, bytes, contentType);
+  return { url, source: 'ai', model: gen.model, watermarked: Boolean(args.watermark) };
 }
