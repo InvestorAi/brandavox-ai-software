@@ -157,6 +157,61 @@ function ProviderKeyCard(props: {
   );
 }
 
+function GenerationCapCard({ onDenied }: { onDenied: () => void }) {
+  const [status, setStatus] = useState<{
+    date: string; used: number; cap: number; remaining: number;
+    paused: boolean; lowBalance: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      const res = await fetch('/api/admin/generation-cap');
+      if (res.status === 401 || res.status === 403) { onDenied(); return; }
+      const json = await res.json();
+      if (json.success) setStatus(json.data);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div className="space-y-3 rounded-xl border border-border p-4">
+      <h2 className="font-semibold flex items-center gap-2">
+        <ShieldCheck className="w-4 h-4 text-accent" /> Free generation guardrail
+      </h2>
+      {status ? (
+        <>
+          <p className="text-sm">
+            Today ({status.date}, Africa/Lagos):{' '}
+            <strong>{status.used} of {status.cap}</strong> free images used ·{' '}
+            {status.remaining} remaining.
+          </p>
+          {status.paused ? (
+            <p className="text-sm font-medium text-red-500">
+              Cap reached — free image generation is paused until tomorrow. Paid plans
+              are unaffected.
+            </p>
+          ) : status.lowBalance ? (
+            <p className="text-sm font-medium text-amber-500">
+              Low — free generation will pause soon today. Check the provider balance
+              manually and consider topping up or raising the cap.
+            </p>
+          ) : (
+            <p className="text-sm text-text-muted">Healthy.</p>
+          )}
+          <p className="text-xs text-text-muted">
+            Change the daily limit with the ZREELA_FREE_IMAGE_DAILY_CAP environment
+            variable (default 40; 0 pauses free generation completely). Provider
+            balance is checked manually in the provider dashboard — keys never leave
+            the server.
+          </p>
+        </>
+      ) : (
+        <p className="text-sm text-text-muted">Loading…</p>
+      )}
+    </div>
+  );
+}
+
 export default function AiProviderAdminPage() {
   const [denied, setDenied] = useState(false);
 
@@ -204,6 +259,8 @@ export default function AiProviderAdminPage() {
         savedText="Token saved. Image generation now uses your Pollinations account — no watermark, charged in pollen (claim free quest pollen if your balance is zero)."
         onDenied={() => setDenied(true)}
       />
+
+      <GenerationCapCard onDenied={() => setDenied(true)} />
     </div>
   );
 }

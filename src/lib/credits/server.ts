@@ -317,3 +317,124 @@ export async function checkRateLimit(
   }
   return { allowed: true, retryAfterSeconds: 0 };
 }
+
+// ---------------------------------------------------------------------
+// Free-plan image generation guardrail (owner-approved 2026-12-11)
+// ---------------------------------------------------------------------
+//
+// The image provider balance behind Zreela is finite and shared across
+// every workspace. Without a ceiling, a handful of new Free accounts
+// could drain it in a day and every later user would meet a refusal.
+// This guardrail caps FREE-plan image generation globally per day
+// (Africa/Lagos), counted in the same platform document as the credit
+// ledger — never in memory, so restarts and multiple instances share
+// one count. Paid plans and Super-Admin accounts bypass it entirely.
+// A cap-paused request is refused before any provider work and is
+// never charged. The owner changes the limit with the
+// ZREELA_FREE_IMAGE_DAILY_CAP environment variable (default 40;
+// set 0 to pause free generation completely).
+
+const FREE_CAP_KEY = 'free_image_daily_cap_v1';
+export const FREE_IMAGE_PAUSED_MESSAGE =
+  'Free image generation is paused for today — back tomorrow. Paid plans are unaffected.';
+
+export function freeImageDailyCap(): number {
+  const raw = Number(process.env.ZREELA_FREE_IMAGE_DAILY_CAP);
+  return Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 40;
+}
+
+/** Today's date in Africa/Lagos as YYYY-MM-DD (the cap's reset clock). */
+function lagosDate(d = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Africa/Lagos',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d);
+}
+
+interface FreeCapDoc {
+  date: string; // Africa/Lagos YYYY-MM-DD
+  used: number;
+  updatedAt: string;
+}
+
+async function loadFreeCap(): Promise<FreeCapDoc> {
+  const flags = await readPlatformFlags();
+  const stored = flags[FREE_CAP_KEY] as FreeCapDoc | undefined;
+  const today = lagosDate();
+  if (!stored || stored.date !== today) {
+    return { date: today, used: 0, updatedAt: new Date().toISOString() };
+  }
+  return { date: today, used: Math.max(0, stored.used || 0), updatedAt: stored.updatedAt };
+}
+
+async function isCapExempt(organizationId: string, email?: string | null): Promise<boolean> {
+  if (email) {
+    const { isPlatformAdmin } = await import('@/lib/platform/secrets');
+    if (isPlatformAdmin(email)) return true;
+  }
+  const plan = await getOrgPlan(organizationId);
+  return plan.priceNgnMonthly > 0;
+}
+
+export interface FreeCapStatus {
+  date: string;
+  used: number;
+  cap: number;
+  remaining: number;
+  paused: boolean;
+}
+
+/** Today's free-generation usage vs cap (Super Admin display). */
+export async function getFreeImageCapStatus(): Promise<FreeCapStatus> {
+  const cap = freeImageDailyCap();
+  if (!isSupabaseConfigured()) {
+    return { date: lagosDate(), used: 0, cap, remaining: cap, paused: cap === 0 };
+  }
+  const doc = await loadFreeCap();
+  return {
+    date: doc.date,
+    used: doc.used,
+    cap,
+    remaining: Math.max(0, cap - doc.used),
+    paused: doc.used >= cap,
+  };
+}
+
+/**
+ * Pre-flight: may this organisation generate `count` more free images
+ * today? Paid plans and Super Admins always may. Returns the pause
+ * message to show when refused.
+ */
+export async function checkFreeImageCap(
+  organizationId: string,
+  email: string | null | undefined,
+  count = 1
+): Promise<{ allowed: boolean; message?: string }> {
+  if (!isSupabaseConfigured()) return { allowed: true };
+  if (await isCapExempt(organizationId, email)) return { allowed: true };
+  const status = await getFreeImageCapStatus();
+  if (status.used + count > status.cap) {
+    return { allowed: false, message: FREE_IMAGE_PAUSED_MESSAGE };
+  }
+  return { allowed: true };
+}
+
+/** Record successful free generations against today's cap. */
+export async function recordFreeImageGeneration(
+  organizationId: string,
+  email: string | null | undefined,
+  count = 1
+): Promise<void> {
+  if (!isSupabaseConfigured() || count <= 0) return;
+  try {
+    if (await isCapExempt(organizationId, email)) return;
+    const doc = await loadFreeCap();
+    doc.used += count;
+    doc.updatedAt = new Date().toISOString();
+    await writePlatformFlagsKey(FREE_CAP_KEY, doc);
+  } catch {
+    // Counting must never break a completed generation.
+  }
+}

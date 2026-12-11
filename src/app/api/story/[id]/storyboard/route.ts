@@ -6,7 +6,13 @@ import { getStory, saveStory } from '@/lib/story/store';
 import { requireStoryAccess } from '@/lib/story/access';
 import { generateSceneImage } from '@/lib/story/storyboard';
 import { CREDIT_COSTS } from '@/config/pricing';
-import { chargeCredits, checkCredits, checkRateLimit } from '@/lib/credits/server';
+import {
+  chargeCredits,
+  checkCredits,
+  checkFreeImageCap,
+  checkRateLimit,
+  recordFreeImageGeneration,
+} from '@/lib/credits/server';
 
 function tooManyRequests(retryAfterSeconds: number) {
   return NextResponse.json(
@@ -64,6 +70,18 @@ export async function POST(
         images: targetedCount * CREDIT_COSTS.image,
       });
       if (creditCheck && !creditCheck.sufficient) return creditsUsedUp();
+      // Free-plan guardrail: same global daily cap as the Image studio.
+      const capCheck = await checkFreeImageCap(
+        access.organizationId,
+        access.email,
+        targetedCount
+      );
+      if (!capCheck.allowed) {
+        return NextResponse.json(
+          { success: false, data: null, error: capCheck.message },
+          { status: 429 }
+        );
+      }
     }
 
     // Limited concurrency: the free generation route rate-limits bursts,
@@ -100,6 +118,9 @@ export async function POST(
     const generatedCount = scenes.filter(
       (s) => targetedNumbers.has(s.sceneNumber) && s.imageUrl
     ).length;
+    if (generatedCount > 0) {
+      await recordFreeImageGeneration(access.organizationId, access.email, generatedCount);
+    }
     const balance =
       generatedCount > 0
         ? await chargeCredits(access.organizationId, {

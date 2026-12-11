@@ -13,7 +13,13 @@ import { requireStoryAccess } from '@/lib/story/access';
 import { generateStudioImage, PollinationsAccountError } from '@/lib/story/storyboard';
 import type { AspectRatio } from '@/lib/story/types';
 import { CREDIT_COSTS } from '@/config/pricing';
-import { chargeCredits, checkCredits, checkRateLimit } from '@/lib/credits/server';
+import {
+  chargeCredits,
+  checkCredits,
+  checkFreeImageCap,
+  checkRateLimit,
+  recordFreeImageGeneration,
+} from '@/lib/credits/server';
 
 export const runtime = 'nodejs';
 // AI generation retries with backoff; allow the full chain to run.
@@ -60,6 +66,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Free-plan guardrail: global daily cap protecting the shared
+    // provider balance. Refused before any provider work, never charged.
+    const capCheck = await checkFreeImageCap(access.organizationId, access.email);
+    if (!capCheck.allowed) {
+      return NextResponse.json(
+        { success: false, data: null, error: capCheck.message },
+        { status: 429 }
+      );
+    }
+
     const { watermarkRequiredForOrg } = await import('@/lib/story/watermark');
     const watermark = await watermarkRequiredForOrg(access.organizationId);
 
@@ -91,6 +107,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    await recordFreeImageGeneration(access.organizationId, access.email);
     const balance = await chargeCredits(access.organizationId, {
       images: CREDIT_COSTS.image,
     });

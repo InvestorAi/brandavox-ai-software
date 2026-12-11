@@ -19,7 +19,7 @@ import {
 import { LOCAL_ORG_ID } from './store';
 
 export type StoryAccess =
-  | { ok: true; organizationId: string; userId: string | null }
+  | { ok: true; organizationId: string; userId: string | null; email: string | null }
   | { ok: false; response: NextResponse };
 
 function refuse(status: number, error: string): StoryAccess {
@@ -34,7 +34,7 @@ export async function requireStoryAccess(): Promise<StoryAccess> {
     if (isProduction()) {
       return refuse(503, AUTH_UNAVAILABLE_MESSAGE);
     }
-    return { ok: true, organizationId: LOCAL_ORG_ID, userId: null };
+    return { ok: true, organizationId: LOCAL_ORG_ID, userId: null, email: null };
   }
 
   const supabase = await createClient();
@@ -61,10 +61,10 @@ export async function requireStoryAccess(): Promise<StoryAccess> {
     // let them through; only refuse if the heal itself fails.
     const healedOrgId = await ensureAccountSetup(user).catch(() => null);
     if (healedOrgId) {
-      return { ok: true, organizationId: healedOrgId, userId: user.id };
+      return { ok: true, organizationId: healedOrgId, userId: user.id, email: user.email ?? null };
     }
     return refuse(403, 'Your account setup is incomplete — please contact support.');
   }
 
-  return { ok: true, organizationId: profile.organization_id as string, userId: user.id };
+  return { ok: true, organizationId: profile.organization_id as string, userId: user.id, email: user.email ?? null };
 }
