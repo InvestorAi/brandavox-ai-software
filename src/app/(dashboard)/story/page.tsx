@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation';
 import { Clapperboard, Clock, Coins, Film, Layers, Plus, Sparkles, TrendingUp } from 'lucide-react';
 import { NICHES, TEMPLATES } from '@/lib/story/niches';
 import type { StoryProject } from '@/lib/story/types';
-import { COSTS, canUseFeature, consume, getPlan, loadCreditState, remaining, saveCreditState, type CreditState } from '@/lib/credits/credits';
+import { COSTS } from '@/lib/credits/credits';
+import { canAfford, useServerBalance } from '@/lib/credits/useServerBalance';
 
 const STATUS_LABEL: Record<StoryProject['status'], string> = {
   draft: 'Draft',
@@ -20,7 +21,7 @@ const STATUS_LABEL: Record<StoryProject['status'], string> = {
 export default function StoryStudioPage() {
   const router = useRouter();
   const [stories, setStories] = useState<StoryProject[]>([]);
-  const [credits, setCredits] = useState<CreditState | null>(null);
+  const { balance, plan, refresh } = useServerBalance();
   const [idea, setIdea] = useState('');
   const [niche, setNiche] = useState('folktales');
   const [platform, setPlatform] = useState('youtube');
@@ -29,7 +30,6 @@ export default function StoryStudioPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setCredits(loadCreditState());
     fetch('/api/story')
       .then((r) => r.json())
       .then((j) => { if (j.success) setStories(j.data); })
@@ -50,13 +50,12 @@ export default function StoryStudioPage() {
     }
   }, []);
 
-  const plan = credits ? getPlan(credits.planId) : null;
-  const left = credits ? remaining(credits) : null;
+  const left = balance ? balance.remaining : null;
 
   const handleCreate = async () => {
-    if (!idea.trim() || !credits) return;
+    if (!idea.trim()) return;
     setError(null);
-    if (!canUseFeature(credits, 'storyArchitect')) {
+    if (!canAfford(balance, { text: COSTS.storyScript }, 'storyArchitect')) {
       setError(`The ${plan?.name} plan does not include Story Architect generation. Upgrade in Settings to write scripts.`);
       return;
     }
@@ -69,11 +68,7 @@ export default function StoryStudioPage() {
       });
       const json = await res.json();
       if (!json.success) throw new Error(json.error || 'Script generation failed');
-      const next = consume(credits, { text: COSTS.storyScript }, 'storyArchitect');
-      if (next) {
-        saveCreditState(next);
-        setCredits(next);
-      }
+      void refresh();
       router.push(`/story/${json.data.id}`);
     } catch (err: any) {
       setError(err.message || 'Something went wrong while writing your script');
@@ -93,7 +88,7 @@ export default function StoryStudioPage() {
             Describe an idea. The Story Architect writes the script, the storyboard draws the scenes, and the studio renders a finished video.
           </p>
         </div>
-        {credits && plan && left && (
+        {balance && plan && left && (
           <div className="flex items-center gap-4 bg-surface border border-border-custom rounded-card px-4 py-3 text-xs font-mono text-text-muted">
             <span className="flex items-center gap-1.5"><Coins className="w-3.5 h-3.5 text-accent" /> {plan.name} plan</span>
             <span>{left.text.toLocaleString()} text</span>

@@ -7,7 +7,8 @@ import {
   ListVideo, Mic, Pause, Play, RefreshCw, Save, ScrollText, Sparkles, Square,
 } from 'lucide-react';
 import { STORY_VOICES, type StoryProject, type StoryScene } from '@/lib/story/types';
-import { COSTS, canUseFeature, consume, loadCreditState, saveCreditState, type CreditState } from '@/lib/credits/credits';
+import { COSTS } from '@/lib/credits/credits';
+import { canAfford, useServerBalance, type ServerBalance } from '@/lib/credits/useServerBalance';
 
 const STEPS = [
   { key: 'script', label: 'Script', icon: ScrollText },
@@ -25,7 +26,7 @@ export default function StoryWorkspacePage({ params }: { params: Promise<{ id: s
   const { id } = use(params);
   const [story, setStory] = useState<StoryProject | null>(null);
   const [step, setStep] = useState<StepKey>('script');
-  const [credits, setCredits] = useState<CreditState | null>(null);
+  const { balance: credits, refresh } = useServerBalance();
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +38,7 @@ export default function StoryWorkspacePage({ params }: { params: Promise<{ id: s
     else setError(json.error || 'Story not found');
   }, [id]);
 
-  useEffect(() => { load(); setCredits(loadCreditState()); }, [load]);
+  useEffect(() => { load(); }, [load]);
 
   const patch = async (fields: Partial<StoryProject>) => {
     const res = await fetch(`/api/story/${id}`, {
@@ -50,14 +51,10 @@ export default function StoryWorkspacePage({ params }: { params: Promise<{ id: s
     return json;
   };
 
-  const spend = (cost: Parameters<typeof consume>[1], feature: Parameters<typeof consume>[2]): boolean => {
-    if (!credits) return false;
-    const next = consume(credits, cost, feature);
-    if (!next) return false;
-    saveCreditState(next);
-    setCredits(next);
-    return true;
-  };
+  // Pre-check against the server balance only — the API routes check
+  // and charge server-side after success, so nothing is deducted here.
+  const spend = (cost: Parameters<typeof canAfford>[1], feature: Parameters<typeof canAfford>[2]): boolean =>
+    canAfford(credits, cost, feature);
 
   if (!story) {
     return (
@@ -123,7 +120,7 @@ export default function StoryWorkspacePage({ params }: { params: Promise<{ id: s
         <ScriptStep story={story} setStory={setStory} patch={patch} goNext={() => setStep('storyboard')} setNotice={setNotice} />
       )}
       {step === 'storyboard' && (
-        <StoryboardStep story={story} setStory={setStory} busy={busy} setBusy={setBusy} spend={spend} credits={credits} setNotice={setNotice} setError={setError} goNext={() => setStep('voice')} />
+        <StoryboardStep story={story} setStory={setStory} busy={busy} setBusy={setBusy} spend={spend} credits={credits} refresh={refresh} setNotice={setNotice} setError={setError} goNext={() => setStep('voice')} />
       )}
       {step === 'voice' && (
         <VoiceStep story={story} patch={patch} setNotice={setNotice} goNext={() => setStep('timeline')} />
@@ -132,7 +129,7 @@ export default function StoryWorkspacePage({ params }: { params: Promise<{ id: s
         <TimelineStep story={story} goNext={() => setStep('export')} />
       )}
       {step === 'export' && (
-        <ExportStep story={story} setStory={setStory} busy={busy} setBusy={setBusy} spend={spend} credits={credits} setNotice={setNotice} setError={setError} />
+        <ExportStep story={story} setStory={setStory} busy={busy} setBusy={setBusy} spend={spend} credits={credits} refresh={refresh} setNotice={setNotice} setError={setError} />
       )}
     </div>
   );
@@ -223,13 +220,14 @@ function ScriptStep({ story, setStory, patch, goNext, setNotice }: {
 
 /* ---------------- Storyboard step ---------------- */
 
-function StoryboardStep({ story, setStory, busy, setBusy, spend, credits, setNotice, setError, goNext }: {
+function StoryboardStep({ story, setStory, busy, setBusy, spend, credits, refresh, setNotice, setError, goNext }: {
   story: StoryProject;
   setStory: (s: StoryProject) => void;
   busy: string | null;
   setBusy: (b: string | null) => void;
   spend: (cost: any, feature: any) => boolean;
-  credits: CreditState | null;
+  credits: ServerBalance | null | undefined;
+  refresh: () => Promise<void>;
   setNotice: (n: string | null) => void;
   setError: (n: string | null) => void;
   goNext: () => void;
@@ -237,8 +235,7 @@ function StoryboardStep({ story, setStory, busy, setBusy, spend, credits, setNot
   const missing = story.scenes.filter((s) => !s.imageUrl).length;
 
   const generate = async (all: boolean, sceneNumber?: number) => {
-    if (!credits) return;
-    if (!canUseFeature(credits, 'storyboardImages')) {
+    if (!canAfford(credits, {}, 'storyboardImages')) {
       setError('Your plan does not include storyboard images. Upgrade in Settings.');
       return;
     }
@@ -259,6 +256,7 @@ function StoryboardStep({ story, setStory, busy, setBusy, spend, credits, setNot
       const json = await res.json();
       if (!json.success) throw new Error(json.error || 'Storyboard failed');
       setStory(json.data);
+      void refresh();
       setNotice('Storyboard ready — one picture per scene.');
     } catch (err: any) {
       setError(err.message);
@@ -461,21 +459,21 @@ function TimelineStep({ story, goNext }: { story: StoryProject; goNext: () => vo
 
 /* ---------------- Export step ---------------- */
 
-function ExportStep({ story, setStory, busy, setBusy, spend, credits, setNotice, setError }: {
+function ExportStep({ story, setStory, busy, setBusy, spend, credits, refresh, setNotice, setError }: {
   story: StoryProject;
   setStory: (s: StoryProject) => void;
   busy: string | null;
   setBusy: (b: string | null) => void;
   spend: (cost: any, feature: any) => boolean;
-  credits: CreditState | null;
+  credits: ServerBalance | null | undefined;
+  refresh: () => Promise<void>;
   setNotice: (n: string | null) => void;
   setError: (n: string | null) => void;
 }) {
   const [renderInfo, setRenderInfo] = useState<{ durationSeconds: number; captionsBurned: boolean } | null>(null);
 
   const render = async () => {
-    if (!credits) return;
-    if (!canUseFeature(credits, 'renders')) {
+    if (!canAfford(credits, {}, 'renders')) {
       setError('Your plan does not include video renders. Upgrade in Settings.');
       return;
     }
@@ -490,6 +488,7 @@ function ExportStep({ story, setStory, busy, setBusy, spend, credits, setNotice,
       const json = await res.json();
       if (!json.success) throw new Error(json.error || 'Render failed');
       setStory(json.data.story);
+      void refresh();
       if (json.data.queued) {
         setRenderInfo(null);
         setNotice('Your film is queued for rendering — the studio renderer picks it up shortly, voices the dialogue and assembles the MP4. Refresh in a few minutes to download it.');

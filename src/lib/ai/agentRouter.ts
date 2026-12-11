@@ -283,48 +283,74 @@ export async function runAgent<T>({
       modelName = 'gpt-4o-mini';
     }
 
-    // 5. Execute generation
-    const { content, tokensUsed } = await provider.generate(systemPrompt, userPrompt);
-    const durationMs = Date.now() - startTime;
-
-    // 6. Clean and parse JSON response
+    // 5. Execute generation, with one automatic corrective retry.
+    // Models occasionally drop required fields (e.g. a story without
+    // music/cta/editingDirections) or return malformed JSON; that used
+    // to fail the whole create. On a parse or schema-validation
+    // failure we retry ONCE, telling the model exactly what was wrong.
+    // Callers charge credits only after success, so a failed create
+    // is never charged (story route contract).
+    const schema = agentSchemas[agent];
     let parsedData: any;
-    try {
-      const cleaned = cleanJsonResponse(content);
-      parsedData = JSON.parse(cleaned);
-    } catch (parseErr: any) {
-      console.error(`JSON parse failure for agent '${agent}':`, parseErr.message);
-      console.debug('Raw generation output was:', content);
+    let tokensUsed = 0;
+    let attemptPrompt = userPrompt;
+    let lastFailure: string | null = null;
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const generated = await provider.generate(systemPrompt, attemptPrompt);
+      tokensUsed += generated.tokensUsed;
+
+      try {
+        parsedData = JSON.parse(cleanJsonResponse(generated.content));
+      } catch (parseErr: any) {
+        lastFailure = `Invalid JSON returned by AI provider: ${parseErr.message}`;
+        console.warn(
+          `JSON parse failure for agent '${agent}' (attempt ${attempt + 1}/2):`,
+          parseErr.message
+        );
+        attemptPrompt =
+          `${userPrompt}\n\nYour previous reply was not valid JSON (${parseErr.message}). ` +
+          'Reply again with ONLY the complete JSON object, no markdown fences, no commentary.';
+        continue;
+      }
+
+      if (schema) {
+        const validationResult = schema.safeParse(parsedData);
+        if (!validationResult.success) {
+          const issues = validationResult.error.issues
+            .map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`)
+            .join('; ');
+          lastFailure = `Output validation failed: ${issues}`;
+          console.warn(
+            `Schema validation failure for agent '${agent}' (attempt ${attempt + 1}/2):`,
+            issues
+          );
+          attemptPrompt =
+            `${userPrompt}\n\nYour previous reply was missing or invalid in these fields: ${issues}. ` +
+            'Reply again with the COMPLETE JSON object including every required field ' +
+            '(for stories that includes title, hook, logline, scenes, music, cta and editingDirections), ' +
+            'no markdown fences, no commentary.';
+          continue;
+        }
+        parsedData = validationResult.data;
+      }
+
+      lastFailure = null;
+      break;
+    }
+
+    const durationMs = Date.now() - startTime;
+    if (lastFailure) {
       return {
         success: false,
         data: null,
-        error: `Invalid JSON returned by AI provider: ${parseErr.message}`,
+        error: lastFailure,
         meta: {
           tokensUsed,
           model: modelName,
           generationTimeMs: durationMs,
         },
       };
-    }
-
-    // 7. Validate output against formal schemas
-    const schema = agentSchemas[agent];
-    if (schema) {
-      const validationResult = schema.safeParse(parsedData);
-      if (!validationResult.success) {
-        console.warn(`Schema validation failure for agent '${agent}':`, validationResult.error.message);
-        return {
-          success: false,
-          data: null,
-          error: `Output validation failed: ${validationResult.error.message}`,
-          meta: {
-            tokensUsed,
-            model: modelName,
-            generationTimeMs: durationMs,
-          },
-        };
-      }
-      parsedData = validationResult.data;
     }
 
     // 8. Log generation telemetry to database if Supabase is initialized

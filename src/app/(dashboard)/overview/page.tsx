@@ -2,7 +2,7 @@
 
 // Zreela Dashboard — replaces the base's agency-operations overview.
 // Everything shown here is the user's own data: their stories (from the
-// story store), their credit balance (local ledger) and studio shortcuts.
+// story store), their credit balance (server ledger) and studio shortcuts.
 // No invented metrics.
 
 import React, { useEffect, useState } from 'react';
@@ -12,7 +12,7 @@ import {
   LayoutDashboard, Mic, Palette, Sparkles, Video, Volume2,
 } from 'lucide-react';
 import type { StoryProject } from '@/lib/story/types';
-import { getPlan, loadCreditState, remaining, type CreditState } from '@/lib/credits/credits';
+import { useServerBalance } from '@/lib/credits/useServerBalance';
 import { TEMPLATES } from '@/lib/story/niches';
 
 const STUDIOS = [
@@ -27,18 +27,17 @@ const STUDIOS = [
 
 export default function DashboardPage() {
   const [stories, setStories] = useState<StoryProject[]>([]);
-  const [credits, setCredits] = useState<CreditState | null>(null);
+  const { balance } = useServerBalance();
 
   useEffect(() => {
-    setCredits(loadCreditState());
     fetch('/api/story')
       .then((r) => r.json())
       .then((j) => { if (j.success) setStories(j.data); })
       .catch(() => {});
   }, []);
 
-  const plan = credits ? getPlan(credits.planId) : null;
-  const left = credits ? remaining(credits) : null;
+  const plan = balance ? { name: balance.planName } : null;
+  const left = balance ? balance.remaining : null;
   const rendered = stories.filter((s) => s.status === 'exported').length;
 
   return (

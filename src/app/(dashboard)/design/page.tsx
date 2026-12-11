@@ -18,12 +18,14 @@ interface Brand {
 }
 
 export default function DesignStudioPage() {
-  const [brands, setBrands] = useState<Brand[]>([]);
-  const [loadingBrands, setLoadingBrands] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // Identity context is ZREELA itself. The old /api/brands fetch was
+  // retired with the orphaned agency APIs (2026-12-11); the selector
+  // keeps a single honest option instead of calling a dead endpoint.
+  const brands: Brand[] = [{ id: 'zreela', name: 'ZREELA' }];
+  const [error] = useState<string | null>(null);
 
   // Design Canvas settings
-  const [selectedBrand, setSelectedBrand] = useState('');
+  const [selectedBrand, setSelectedBrand] = useState('zreela');
   const [format, setFormat] = useState<'instagram' | 'youtube' | 'twitter'>('instagram');
   const [heading, setHeading] = useState('DESIGN INTEGRITY');
   const [subheading, setSubheading] = useState('Swiss modernist aesthetics built on strict desaturated grids.');
@@ -32,28 +34,6 @@ export default function DesignStudioPage() {
   const [themeMode, setThemeMode] = useState<'dark' | 'light'>('dark');
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-
-  // Fetch Brands
-  useEffect(() => {
-    const fetchBrands = async () => {
-      try {
-        const res = await fetch('/api/brands');
-        const data = await res.json();
-        if (data.success && data.data) {
-          setBrands(data.data);
-          if (data.data.length > 0) {
-            setSelectedBrand(data.data[0].id);
-          }
-        }
-      } catch (err) {
-        console.error(err);
-        setError('Failed to load active brand contexts.');
-      } finally {
-        setLoadingBrands(false);
-      }
-    };
-    fetchBrands();
-  }, []);
 
   // Redraw Canvas content whenever state parameters change
   useEffect(() => {
@@ -199,9 +179,7 @@ export default function DesignStudioPage() {
               <label className="text-[10px] text-text-muted font-semibold uppercase tracking-wider">
                 Identity Profile Context
               </label>
-              {loadingBrands ? (
-                <div className="h-9 bg-background/50 border border-border-custom animate-pulse rounded-sm" />
-              ) : (
+              {(
                 <select
                   value={selectedBrand}
                   onChange={(e) => setSelectedBrand(e.target.value)}

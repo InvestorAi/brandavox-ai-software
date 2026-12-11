@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Check, Coins, Settings as SettingsIcon, X } from 'lucide-react';
-import { PLANS, formatNgn, type PlanId } from '@/config/pricing';
-import { getPlan, loadCreditState, remaining, saveCreditState, type CreditState } from '@/lib/credits/credits';
+import { PLANS, formatNgn } from '@/config/pricing';
+import { useServerBalance } from '@/lib/credits/useServerBalance';
 
 const FEATURE_LABELS: Record<string, string> = {
   storyArchitect: 'Story Architect scripts',
@@ -31,19 +31,11 @@ function PoolBar({ label, used, total }: { label: string; used: number; total: n
 }
 
 export default function SettingsPage() {
-  const [credits, setCredits] = useState<CreditState | null>(null);
-
-  useEffect(() => { setCredits(loadCreditState()); }, []);
-
-  const switchPlan = (planId: PlanId) => {
-    if (!credits) return;
-    const next = { ...credits, planId };
-    saveCreditState(next);
-    setCredits(next);
-  };
-
-  const plan = credits ? getPlan(credits.planId) : null;
-  const left = credits ? remaining(credits) : null;
+  // Server ledger only — plan and balance come from GET /api/credits.
+  // There is no local plan switch: billing is not connected yet, so
+  // plans below are shown for reference with an honest state.
+  const { balance, plan } = useServerBalance();
+  const credits = balance;
 
   return (
     <div className="space-y-10">
@@ -54,7 +46,7 @@ export default function SettingsPage() {
         <p className="text-text-muted text-sm mt-1">Your plan, your credits, and how the studio meters your work.</p>
       </div>
 
-      {credits && plan && left && (
+      {credits && plan && (
         <section className="bg-surface border border-border-custom rounded-card p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-display text-lg font-semibold text-text-primary flex items-center gap-2">
@@ -63,12 +55,12 @@ export default function SettingsPage() {
             <span className="text-xs font-mono text-text-muted">{formatNgn(plan.priceNgnMonthly)}/month · current plan pricing</span>
           </div>
           <div className="grid md:grid-cols-3 gap-6">
-            <PoolBar label="Text credits" used={credits.used.text} total={plan.credits.text} />
-            <PoolBar label="Image credits" used={credits.used.images} total={plan.credits.images} />
-            <PoolBar label="Render credits" used={credits.used.renders} total={plan.credits.renders} />
+            <PoolBar label="Text credits" used={credits.used.text} total={credits.allowance.text} />
+            <PoolBar label="Image credits" used={credits.used.images} total={credits.allowance.images} />
+            <PoolBar label="Render credits" used={credits.used.renders} total={credits.allowance.renders} />
           </div>
           <p className="text-xs text-text-muted max-w-2xl">
-            These are Zreela's current plan prices. Billing is not connected yet, so switching plans below only changes this device's local test balance for now.
+            These are Zreela's current plan prices. Billing is not connected yet, so plans cannot be switched here — your plan above is the one on your account.
           </p>
         </section>
       )}
@@ -77,7 +69,7 @@ export default function SettingsPage() {
         <h2 className="font-display text-lg font-semibold text-text-primary">Plans</h2>
         <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
           {PLANS.map((p) => {
-            const active = credits?.planId === p.id;
+            const active = balance?.planId === p.id;
             return (
               <div key={p.id} className={`bg-surface border rounded-card p-5 space-y-4 ${active ? 'border-accent' : 'border-border-custom'}`}>
                 <div className="flex items-start justify-between">
@@ -100,9 +92,9 @@ export default function SettingsPage() {
                   ))}
                 </ul>
                 {!active && (
-                  <button onClick={() => switchPlan(p.id)} className="w-full border border-border-custom text-text-primary text-sm py-2 rounded-badge hover:border-accent transition-colors cursor-pointer">
-                    Switch to {p.name} (local test)
-                  </button>
+                  <p className="text-xs font-mono text-text-muted border border-border-custom rounded-badge px-3 py-2 text-center">
+                    Billing not connected yet
+                  </p>
                 )}
               </div>
             );
