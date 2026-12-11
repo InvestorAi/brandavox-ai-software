@@ -25,7 +25,20 @@ import {
 import { cn } from '@/lib/utils/cn';
 import { useEffect, useState } from 'react';
 import { PRODUCT } from '@/lib/brand';
-import { getPlan, loadCreditState, remaining, type CreditState } from '@/lib/credits/credits';
+import type { CreditPools } from '@/config/pricing';
+
+// Server-side credit balance (GET /api/credits). The sidebar previously
+// read a browser-localStorage ledger that drifted from the real server
+// balance; it now shows the same numbers the API enforces, and a dash
+// when the balance cannot be loaded — never an invented figure.
+interface ServerBalance {
+  planId: string;
+  planName: string;
+  period: string;
+  allowance: CreditPools;
+  used: CreditPools;
+  remaining: CreditPools;
+}
 
 interface SidebarProps {
   className?: string;
@@ -44,11 +57,8 @@ interface NavSection {
 }
 
 // Zreela navigation — focused for storytellers (PRD §7).
-// Modules that do not serve story production (finance, brands/clients CRM,
-// campaigns, ads, email, automations, listening, assistant, chat, creative,
-// identity, landing builder, stock/assets vaults) are PARKED: their code and
-// routes are retained in the repo, they are simply not part of this
-// product's navigation.
+// Modules that do not serve story production were removed entirely on
+// the owner's instruction (2026-12-11); this navigation is the product.
 const SECTIONS: NavSection[] = [
   {
     title: 'STUDIO',
@@ -90,14 +100,24 @@ export function Sidebar({ className, onItemClick }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const [credits, setCredits] = useState<CreditState | null>(null);
+  // undefined = loading, null = unavailable, object = server balance
+  const [balance, setBalance] = useState<ServerBalance | null | undefined>(undefined);
 
   useEffect(() => {
-    setCredits(loadCreditState());
+    let cancelled = false;
+    fetch('/api/credits')
+      .then(async (res) => {
+        const json = await res.json().catch(() => null);
+        if (cancelled) return;
+        setBalance(res.ok && json?.success && json.data ? (json.data as ServerBalance) : null);
+      })
+      .catch(() => {
+        if (!cancelled) setBalance(null);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [pathname]);
-
-  const plan = credits ? getPlan(credits.planId) : null;
-  const left = credits ? remaining(credits) : null;
 
   const handleLogout = async () => {
     try {
@@ -194,26 +214,39 @@ export function Sidebar({ className, onItemClick }: SidebarProps) {
 
       {/* Bottom Area - live credit balance & Profile */}
       <div className="p-4 border-t border-border-custom space-y-4 bg-background/20 overflow-x-hidden">
-        {!isCollapsed && credits && plan && left && (
+        {!isCollapsed && (
           <Link href="/settings" className="block p-3 bg-background border border-border-custom rounded-card space-y-2 hover:border-accent/50 transition-colors">
-            <div className="flex justify-between text-[10px] font-mono font-medium text-text-muted uppercase">
-              <span>{plan.name} plan</span>
-              <span className="text-accent">{left.renders} renders left</span>
-            </div>
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-[10px] font-mono text-text-muted">
-                <span>Text</span><span>{left.text.toLocaleString()}</span>
+            {balance === undefined ? (
+              <div className="text-[10px] font-mono font-medium text-text-muted uppercase">
+                Loading credits…
               </div>
-              <div className="w-full h-1 bg-border-custom rounded-full overflow-hidden">
-                <div className="h-full bg-accent" style={{ width: `${plan.credits.text > 0 ? Math.min(100, (left.text / plan.credits.text) * 100) : 0}%` }} />
+            ) : balance === null ? (
+              <div className="flex justify-between text-[10px] font-mono font-medium text-text-muted uppercase">
+                <span>Credits</span>
+                <span>—</span>
               </div>
-              <div className="flex justify-between text-[10px] font-mono text-text-muted">
-                <span>Images</span><span>{left.images}</span>
-              </div>
-              <div className="w-full h-1 bg-border-custom rounded-full overflow-hidden">
-                <div className="h-full bg-accent" style={{ width: `${plan.credits.images > 0 ? Math.min(100, (left.images / plan.credits.images) * 100) : 0}%` }} />
-              </div>
-            </div>
+            ) : (
+              <>
+                <div className="flex justify-between text-[10px] font-mono font-medium text-text-muted uppercase">
+                  <span>{balance.planName} plan</span>
+                  <span className="text-accent">{balance.remaining.renders} renders left</span>
+                </div>
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-[10px] font-mono text-text-muted">
+                    <span>Text</span><span>{balance.remaining.text.toLocaleString()}</span>
+                  </div>
+                  <div className="w-full h-1 bg-border-custom rounded-full overflow-hidden">
+                    <div className="h-full bg-accent" style={{ width: `${balance.allowance.text > 0 ? Math.min(100, (balance.remaining.text / balance.allowance.text) * 100) : 0}%` }} />
+                  </div>
+                  <div className="flex justify-between text-[10px] font-mono text-text-muted">
+                    <span>Images</span><span>{balance.remaining.images}</span>
+                  </div>
+                  <div className="w-full h-1 bg-border-custom rounded-full overflow-hidden">
+                    <div className="h-full bg-accent" style={{ width: `${balance.allowance.images > 0 ? Math.min(100, (balance.remaining.images / balance.allowance.images) * 100) : 0}%` }} />
+                  </div>
+                </div>
+              </>
+            )}
           </Link>
         )}
 
