@@ -130,11 +130,13 @@ async function paceGeneration(): Promise<void> {
 async function generateWithPollinations(
   prompt: string,
   aspect: AspectRatio,
-  seed: number
+  seed: number,
+  maxAttempts = 4
 ): Promise<{ bytes: Buffer; contentType: string } | null> {
   const portrait = aspect === '9:16' || aspect === '4:5';
-  const width = portrait ? 720 : 1280;
-  const height = portrait ? 1280 : 720;
+  const square = aspect === '1:1';
+  const width = square ? 1024 : portrait ? 720 : 1280;
+  const height = square ? 1024 : portrait ? 1280 : 720;
   // The anonymous generation route rate-limits bursts (HTTP 402/429
   // under parallel load — verified 2026-12-09): pace every attempt,
   // retry with exponential backoff + jitter, alternate the flux/turbo
@@ -146,7 +148,7 @@ async function generateWithPollinations(
   // public FLUX.1-schnell Hugging Face Space errors on anonymous API
   // calls — so pacing/retries carry this tier for now.
   const MODELS = ['flux', 'turbo'];
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     if (attempt > 0) {
       const backoff = Math.min(12_000, 2000 * 2 ** (attempt - 1));
       const jitter = Math.floor(backoff * 0.3 * Math.random());
@@ -239,6 +241,62 @@ async function searchWikimedia(query: string): Promise<string | null> {
   }
 }
 
+interface ProducedImage {
+  bytes: Buffer;
+  contentType: string;
+  source: Exclude<SceneImageSource, 'library'>;
+}
+
+/**
+ * Run the verified sources in order — AI generation, then stock
+ * search — and return actual image bytes. Every candidate is fetched
+ * and checked (HTTP ok, image content type, non-empty) before it can
+ * become a result, so a dead or unverified URL is never served.
+ * Returns null when every source fails; callers decide the floor.
+ */
+async function produceImageBytes(args: {
+  imagePrompt: string;
+  visual: string;
+  aspect: AspectRatio;
+  seed: number;
+}): Promise<ProducedImage | null> {
+  const { imagePrompt, visual, aspect, seed } = args;
+
+  // 1. AI generation
+  try {
+    const gen = await generateWithPollinations(imagePrompt, aspect, seed);
+    if (gen) return { ...gen, source: 'ai' };
+  } catch {
+    // fall through to stock
+  }
+
+  // 2. Stock search (semantic query). If the full query finds nothing
+  // usable, retry once with its first two words.
+  const query = semanticQuery(visual, imagePrompt);
+  if (query) {
+    const shortQuery = query.split(' ').slice(0, 2).join(' ');
+    const queries = shortQuery && shortQuery !== query ? [query, shortQuery] : [query];
+    try {
+      for (const q of queries) {
+        const openverseUrl = await searchOpenverse(q);
+        if (openverseUrl) {
+          const img = await fetchImageBytes(openverseUrl, FETCH_TIMEOUT_MS);
+          if (img) return { ...img, source: 'stock-openverse' };
+        }
+        const wikimediaUrl = await searchWikimedia(q);
+        if (wikimediaUrl) {
+          const img = await fetchImageBytes(wikimediaUrl, FETCH_TIMEOUT_MS);
+          if (img) return { ...img, source: 'stock-wikimedia' };
+        }
+      }
+    } catch {
+      // fall through — no verified image
+    }
+  }
+
+  return null;
+}
+
 /**
  * Produce one scene's image through the multi-source layer and store
  * the bytes durably. Never throws: the curated library is the floor.
@@ -254,48 +312,41 @@ export async function generateSceneImage(args: {
   const seed = hashCode(`${storyId}:${sceneNumber}:${imagePrompt}`);
   const objectPath = `${storyId}/scene-${sceneNumber}-${seed}.jpg`;
 
-  // 1. AI generation
-  try {
-    const gen = await generateWithPollinations(imagePrompt, aspect, seed);
-    if (gen) {
-      const url = await storeImage(STORY_IMAGES_BUCKET, objectPath, gen.bytes, gen.contentType);
-      return { url, source: 'ai' };
-    }
-  } catch {
-    // fall through to stock
-  }
-
-  // 2. Stock search (semantic query), stored durably like generated
-  // art. If the full query finds nothing usable, retry once with its
-  // first two words before giving up to the library.
-  const query = semanticQuery(visual, imagePrompt);
-  if (query) {
-    const shortQuery = query.split(' ').slice(0, 2).join(' ');
-    const queries = shortQuery && shortQuery !== query ? [query, shortQuery] : [query];
+  const produced = await produceImageBytes({ imagePrompt, visual, aspect, seed });
+  if (produced) {
     try {
-      for (const q of queries) {
-        const openverseUrl = await searchOpenverse(q);
-        if (openverseUrl) {
-          const img = await fetchImageBytes(openverseUrl, FETCH_TIMEOUT_MS);
-          if (img) {
-            const url = await storeImage(STORY_IMAGES_BUCKET, objectPath, img.bytes, img.contentType);
-            return { url, source: 'stock-openverse' };
-          }
-        }
-        const wikimediaUrl = await searchWikimedia(q);
-        if (wikimediaUrl) {
-          const img = await fetchImageBytes(wikimediaUrl, FETCH_TIMEOUT_MS);
-          if (img) {
-            const url = await storeImage(STORY_IMAGES_BUCKET, objectPath, img.bytes, img.contentType);
-            return { url, source: 'stock-wikimedia' };
-          }
-        }
-      }
+      const url = await storeImage(STORY_IMAGES_BUCKET, objectPath, produced.bytes, produced.contentType);
+      return { url, source: produced.source };
     } catch {
-      // fall through to the library
+      // storage failed — library floor below
     }
   }
 
-  // 3. Curated library (last fallback — the original Phase 1 mechanism)
+  // Curated library (last fallback — the original Phase 1 mechanism)
   return { url: imageForPrompt(imagePrompt, aspect), source: 'library' };
+}
+
+/**
+ * Image-studio generation: TRUE generation only (owner ruling
+ * 2026-12-11 — "supposed to generate an image for me and not to take
+ * me to Unsplash or to pick images from somewhere else"). No stock
+ * or library substitution, ever: if generation fails after retries,
+ * return null so the route answers with an honest plain-language
+ * error and no charge. Storyboard scene imagery keeps its separate
+ * multi-source behaviour above; this path deliberately does not
+ * share it. Successful bytes are verified and stored durably.
+ */
+export async function generateStudioImage(args: {
+  prompt: string;
+  aspect: AspectRatio;
+  organizationId: string;
+}): Promise<GeneratedSceneImage | null> {
+  const seed = Math.floor(Math.random() * 100000);
+  // Single user-facing image: more attempts than a storyboard scene
+  // (alternating flux/turbo, backoff, varied seed inside).
+  const gen = await generateWithPollinations(args.prompt, args.aspect, seed, 6).catch(() => null);
+  if (!gen) return null;
+  const objectPath = `studio/${args.organizationId}/${Date.now()}-${seed}.jpg`;
+  const url = await storeImage(STORY_IMAGES_BUCKET, objectPath, gen.bytes, gen.contentType);
+  return { url, source: 'ai' };
 }
