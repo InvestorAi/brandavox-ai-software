@@ -4,7 +4,8 @@
 // This module is the single seam between the story pipeline and image
 // production. Scene images now come from a multi-source layer, in
 // order:
-//   1. AI generation (Pollinations — free, no key) — the primary source.
+//   1. AI generation (Pollinations — owner token when saved in Super
+//      Admin, anonymous free tier otherwise) — the primary source.
 //   2. Free stock search (Openverse, then Wikimedia Commons) using a
 //      semantic query built from the scene's own visual description.
 //   3. The curated library below (the original Phase 1 mechanism),
@@ -94,12 +95,16 @@ const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 
 async function fetchImageBytes(
   url: string,
-  timeoutMs: number
+  timeoutMs: number,
+  extraHeaders?: Record<string, string>
 ): Promise<{ bytes: Buffer; contentType: string } | null> {
   try {
     const res = await fetch(url, {
       signal: AbortSignal.timeout(timeoutMs),
-      headers: { 'User-Agent': 'Zreela-Storyboard/1.0 (story image production)' },
+      headers: {
+        'User-Agent': 'Zreela-Storyboard/1.0 (story image production)',
+        ...extraHeaders,
+      },
     });
     if (!res.ok) return null;
     const contentType = res.headers.get('content-type') || '';
@@ -126,7 +131,27 @@ async function paceGeneration(): Promise<void> {
   if (wait > 0) await new Promise((r) => setTimeout(r, wait));
 }
 
-/** PRIMARY — AI generation via Pollinations (free, no signup, no key). */
+/**
+ * Pollinations token, when the owner has saved one in Super Admin →
+ * AI Provider (or set POLLINATIONS_API_TOKEN in env). A registered
+ * token removes the free-tier watermark (nologo is honoured for
+ * registered users) and raises rate limits; without one, generation
+ * runs on the anonymous tier exactly as before. Server-side only —
+ * the token is sent as a Bearer header and never reaches clients.
+ */
+async function pollinationsToken(): Promise<string | null> {
+  try {
+    const { getStoredProviderKey } = await import('@/lib/platform/secrets');
+    const stored = await getStoredProviderKey('pollinations');
+    if (stored) return stored;
+  } catch {
+    // Secrets store unavailable — fall through to env / anonymous.
+  }
+  const env = process.env.POLLINATIONS_API_TOKEN?.trim();
+  return env && env.length > 10 ? env : null;
+}
+
+/** PRIMARY — AI generation via Pollinations (token when configured). */
 async function generateWithPollinations(
   prompt: string,
   aspect: AspectRatio,
@@ -148,6 +173,8 @@ async function generateWithPollinations(
   // public FLUX.1-schnell Hugging Face Space errors on anonymous API
   // calls — so pacing/retries carry this tier for now.
   const MODELS = ['flux', 'turbo'];
+  const token = await pollinationsToken();
+  const authHeaders = token ? { Authorization: `Bearer ${token}` } : undefined;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     if (attempt > 0) {
       const backoff = Math.min(12_000, 2000 * 2 ** (attempt - 1));
@@ -160,7 +187,7 @@ async function generateWithPollinations(
       `?width=${width}&height=${height}&nologo=true` +
       `&model=${MODELS[attempt % MODELS.length]}` +
       `&seed=${(seed + attempt * 7919) % 100000}`;
-    const result = await fetchImageBytes(url, GENERATION_TIMEOUT_MS);
+    const result = await fetchImageBytes(url, GENERATION_TIMEOUT_MS, authHeaders);
     if (result) return result;
   }
   return null;
