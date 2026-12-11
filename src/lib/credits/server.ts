@@ -271,13 +271,14 @@ export async function refundCredits(
 // Rate limiting (fixed window, per organisation)
 // ---------------------------------------------------------------------
 
-export type MeteredAction = 'story-create' | 'storyboard' | 'render' | 'image-generate';
+export type MeteredAction = 'story-create' | 'storyboard' | 'render' | 'image-generate' | 'translation';
 
 const RATE_LIMITS: Record<MeteredAction, { limit: number; windowMs: number }> = {
   'story-create': { limit: 6, windowMs: 60_000 },
   storyboard: { limit: 4, windowMs: 60_000 },
   render: { limit: 6, windowMs: 60_000 },
   'image-generate': { limit: 4, windowMs: 60_000 },
+  translation: { limit: 10, windowMs: 60_000 },
 };
 
 interface RateBucket {

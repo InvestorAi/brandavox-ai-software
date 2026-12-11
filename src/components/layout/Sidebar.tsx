@@ -226,10 +226,10 @@ export function Sidebar({ className, onItemClick }: SidebarProps) {
             {!isCollapsed && (
               <div className="min-w-0 flex flex-col">
                 <span className="text-sm font-semibold text-text-primary truncate leading-tight font-sans">
-                  Godswill Johnson
+                  Your Workspace
                 </span>
                 <span className="text-[10px] text-text-muted uppercase tracking-wider font-mono font-medium truncate">
-                  Owner
+                  Signed in
                 </span>
               </div>
             )}

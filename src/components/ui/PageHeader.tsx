@@ -30,7 +30,7 @@ export function PageHeader({ title, description, actions, className }: PageHeade
         <ol className="flex items-center space-x-2 text-xs font-mono text-text-muted">
           <li>
             <Link href="/overview" className="hover:text-text-primary transition-colors">
-              BRANDAVOX
+              ZREELA
             </Link>
           </li>
           {segments.map((segment, index) => {

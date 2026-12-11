@@ -109,11 +109,17 @@ export default function DesignStudioPage() {
 
     ctx.fillStyle = themeMode === 'dark' ? '#ffffff' : '#09090b';
     ctx.font = 'bold 12px monospace';
-    ctx.fillText('BRANDAVOX OPERATING CORE', 65, 52);
+    const brandName = brands.find((b) => b.id === selectedBrand)?.name || 'ZREELA';
+    ctx.fillText(brandName.toUpperCase(), 65, 52);
 
     // Drawing Headings
     ctx.fillStyle = themeMode === 'dark' ? '#ffffff' : '#09090b';
-    ctx.font = 'bold 44px sans-serif';
+    let headingSize = 44;
+    ctx.font = `bold ${headingSize}px sans-serif`;
+    while (ctx.measureText(heading.toUpperCase()).width > width - 80 && headingSize > 16) {
+      headingSize -= 2;
+      ctx.font = `bold ${headingSize}px sans-serif`;
+    }
     ctx.fillText(heading.toUpperCase(), 40, height / 2 - 30);
 
     // Drawing Subheadings
@@ -151,14 +157,14 @@ export default function DesignStudioPage() {
     ctx.fillText(ctaText.toUpperCase(), 130, height - 66);
     ctx.textAlign = 'left'; // reset
 
-  }, [format, heading, subheading, ctaText, accentColor, themeMode]);
+  }, [format, heading, subheading, ctaText, accentColor, themeMode, brands, selectedBrand]);
 
   const handleDownload = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
     const link = document.createElement('a');
-    link.download = `brandavox_ad_${format}.png`;
+    link.download = `zreela-design-${format}.png`;
     link.href = canvas.toDataURL('image/png');
     link.click();
   };
@@ -167,7 +173,7 @@ export default function DesignStudioPage() {
     <div className="space-y-8">
       <PageHeader
         title="Design Studio"
-        description="Configure structured layout banners, thumbnails, and visual assets inside a real-time exportable canvas."
+        description="Design a simple banner or thumbnail on a live canvas and download it as a PNG. Free — no credits."
       />
 
       {error && (
