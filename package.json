@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test-security": "node C:\\Users\\godsw\\.gemini\\antigravity\\brain\\46d47200-6050-4508-b9c1-edee446cbbe5\\scratch\\verify_security_and_tools.js"
+    "test-security": "node C:\\Users\\godsw\\.gemini\\antigravity\\brain\\46d47200-6050-4508-b9c1-edee446cbbe5\\scratch\\verify_security_and_tools.js",
+    "test:api": "node scripts/test-public-api.mjs"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",

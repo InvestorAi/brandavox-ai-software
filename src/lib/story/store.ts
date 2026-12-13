@@ -18,6 +18,7 @@ import fs from 'fs';
 import path from 'path';
 import { randomUUID } from 'crypto';
 import { createClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/service';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import type { StoryProject } from './types';
 
@@ -56,8 +57,8 @@ function rowToProject(row: StoryProjectRow): StoryProject {
   };
 }
 
-async function listStoriesSupabase(organizationId: string): Promise<StoryProject[]> {
-  const supabase = await createClient();
+async function listStoriesSupabase(organizationId: string, supabase: any = null): Promise<StoryProject[]> {
+  supabase = supabase ?? (await createClient());
   const { data, error } = await supabase
     .from('story_projects')
     .select('*')
@@ -67,8 +68,8 @@ async function listStoriesSupabase(organizationId: string): Promise<StoryProject
   return (data as StoryProjectRow[]).map(rowToProject);
 }
 
-async function getStorySupabase(id: string, organizationId: string): Promise<StoryProject | null> {
-  const supabase = await createClient();
+async function getStorySupabase(id: string, organizationId: string, supabase: any = null): Promise<StoryProject | null> {
+  supabase = supabase ?? (await createClient());
   const { data, error } = await supabase
     .from('story_projects')
     .select('*')
@@ -79,8 +80,8 @@ async function getStorySupabase(id: string, organizationId: string): Promise<Sto
   return data ? rowToProject(data as StoryProjectRow) : null;
 }
 
-async function saveStorySupabase(story: StoryProject): Promise<StoryProject> {
-  const supabase = await createClient();
+async function saveStorySupabase(story: StoryProject, supabase: any = null): Promise<StoryProject> {
+  supabase = supabase ?? (await createClient());
   const stamped: StoryProject = { ...story, updated_at: new Date().toISOString() };
   const row = {
     id: stamped.id,
@@ -93,7 +94,7 @@ async function saveStorySupabase(story: StoryProject): Promise<StoryProject> {
     updated_at: stamped.updated_at,
   };
 
-  const existing = await getStorySupabase(stamped.id, stamped.organization_id);
+  const existing = await getStorySupabase(stamped.id, stamped.organization_id, supabase);
   if (existing) {
     const { error } = await supabase
       .from('story_projects')
@@ -185,6 +186,36 @@ export async function saveStory(story: StoryProject): Promise<StoryProject> {
   }
   writeStoryDb(db);
   return stamped;
+}
+
+// ---------------------------------------------------------------------
+// Service-role variants for the public developer API (/api/v1).
+// API-key callers have no browser session, so the cookie client and
+// its row-level security cannot serve them. The key's organisation id
+// is resolved server-side from the hashed key, and every query below
+// is still scoped to that organisation — a key can only ever reach
+// its own workspace's stories.
+// ---------------------------------------------------------------------
+
+export async function listStoriesForApi(organizationId: string): Promise<StoryProject[]> {
+  if (isSupabaseConfigured()) {
+    return listStoriesSupabase(organizationId, createServiceClient());
+  }
+  return listStories(organizationId);
+}
+
+export async function getStoryForApi(id: string, organizationId: string): Promise<StoryProject | null> {
+  if (isSupabaseConfigured()) {
+    return getStorySupabase(id, organizationId, createServiceClient());
+  }
+  return getStory(id, organizationId);
+}
+
+export async function saveStoryForApi(story: StoryProject): Promise<StoryProject> {
+  if (isSupabaseConfigured()) {
+    return saveStorySupabase(story, createServiceClient());
+  }
+  return saveStory(story);
 }
 
 export function newStoryId(): string {

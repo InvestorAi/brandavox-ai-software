@@ -18,6 +18,7 @@ const PUBLIC_PAGES = [
   '/terms',
   '/about',
   '/return-policy',
+  '/developers',
 ];
 
 function unavailableJson() {
@@ -97,8 +98,10 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  // 1. CSRF Protection for mutating API requests
-  if (isApiRoute && request.method !== 'GET' && request.method !== 'HEAD' && request.method !== 'OPTIONS') {
+  // 1. CSRF Protection for mutating API requests. The public developer
+  // API (/api/v1) is exempt: it authenticates with a bearer API key,
+  // never cookies, so cross-origin calls are its whole point.
+  if (isApiRoute && !pathname.startsWith('/api/v1') && request.method !== 'GET' && request.method !== 'HEAD' && request.method !== 'OPTIONS') {
     const origin = request.headers.get('origin');
     const host = request.headers.get('host');
     if (origin) {
