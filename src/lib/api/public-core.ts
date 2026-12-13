@@ -140,7 +140,8 @@ export function publicStory(story: StoryLike) {
     hook: story.hook,
     logline: story.logline,
     scenes: (story.scenes ?? []).map((scene) => {
-      const { imageSource: _source, ...rest } = scene as Record<string, unknown>;
+      const { imageSource, ...rest } = scene as Record<string, unknown>;
+      void imageSource;
       return rest;
     }),
     ...(story.characters ? { characters: story.characters } : {}),

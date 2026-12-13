@@ -41,7 +41,11 @@ export async function GET() {
       const db = readMockDb();
       const keys = db.apiKeys
         .filter((k) => k.organization_id === access.organizationId)
-        .map(({ hashed_key: _hash, ...rest }) => rest);
+        .map((k) => {
+          const { hashed_key, ...rest } = k;
+          void hashed_key;
+          return rest;
+        });
       return NextResponse.json({ success: true, data: keys, error: null });
     }
     const supabase = await createClient();
@@ -86,7 +90,8 @@ export async function POST(request: NextRequest) {
       };
       db.apiKeys.unshift(newKey);
       writeMockDb(db);
-      const { hashed_key: _hash, ...rest } = newKey;
+      const { hashed_key, ...rest } = newKey;
+      void hashed_key;
       return NextResponse.json({
         success: true,
         data: { ...rest, secret_key: rawKey },

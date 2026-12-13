@@ -58,7 +58,13 @@ export default function DeveloperPage() {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!cancelled) await load();
+    })();
+    return () => { cancelled = true; };
+  }, [load]);
 
   const toggleScope = (scope: ApiScope) =>
     setScopes((prev) => (prev.includes(scope) ? prev.filter((s) => s !== scope) : [...prev, scope]));
