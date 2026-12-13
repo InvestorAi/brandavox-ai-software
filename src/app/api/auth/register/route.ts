@@ -25,10 +25,11 @@ const registerSchema = z.object({
   orgName: z.string().min(2, 'Organization name must be at least 2 characters'),
   orgIndustry: z.string().min(2, 'Industry must be at least 2 characters'),
   orgSize: z.string().min(1, 'Team size is required'),
-  // The owner-approved ladder in src/config/pricing.ts — the value is
-  // written to organizations.plan and resolved through getPlan(), so it
-  // must be one of these ids ('professional' was an old-suite id that
-  // silently resolved to the Free tier).
+  // Accepted for client compatibility as the customer's requested
+  // ladder id (src/config/pricing.ts). It is NOT written to
+  // organizations.plan: paid plans activate only after confirmed
+  // payment through the manual activation path, so every new
+  // workspace starts on Free regardless of the requested plan.
   plan: z.enum(['free', 'starter', 'creator', 'studio', 'agency']),
 });
 
@@ -47,7 +48,11 @@ async function sendWelcomeEmail(email: string, fullName: string) {
       return;
     }
 
-    const firstName = fullName.split(' ')[0] || 'there';
+    const firstName = (fullName.split(' ')[0] || 'there')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
@@ -105,7 +110,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { email, password, fullName, orgName, plan } = result.data;
+    const { email, password, fullName, orgName } = result.data;
+    // Server-decided starting plan — never client-supplied (see schema).
+    const plan = 'free';
 
     // Burner email blocker check
     const emailParts = email.split('@');
@@ -265,13 +272,10 @@ export async function POST(request: NextRequest) {
       .update({ owner_id: userId })
       .eq('id', org.id);
 
-    // 5. Initialize Feature Flags for Organization.
-    // Tier mapping for the pricing.ts ladder: collaboration/recovery
-    // unlock at Creator and above; developer portal, advanced analytics
-    // and white-label are Agency-only. The 'starter' row of this matrix
-    // is mirrored by src/lib/account-setup.ts (the self-heal path) —
-    // keep the two in step.
-    const aboveStarter = plan === 'creator' || plan === 'studio' || plan === 'agency';
+    // 5. Initialize Feature Flags for Organization — the Free starting
+    // matrix, mirrored by src/lib/account-setup.ts (the self-heal
+    // path). Paid-tier flags unlock only on confirmed-payment
+    // activation, never at sign-up.
     await serviceSupabase
       .from('feature_flags')
       .insert({
@@ -281,12 +285,12 @@ export async function POST(request: NextRequest) {
           CRM_INTELLIGENCE: true,
           CAMPAIGN_PLANNER: true,
           CONTENT_CALENDAR: true,
-          COLLABORATION_HUB: aboveStarter,
-          DEVELOPER_PORTAL: plan === 'agency',
+          COLLABORATION_HUB: false,
+          DEVELOPER_PORTAL: false,
           MEMORY_ENGINE: true,
-          RECOVERY_AGENT: aboveStarter,
-          ADVANCED_ANALYTICS: plan === 'agency',
-          WHITE_LABEL: plan === 'agency',
+          RECOVERY_AGENT: false,
+          ADVANCED_ANALYTICS: false,
+          WHITE_LABEL: false,
         },
       });
 
