@@ -24,5 +24,5 @@ export function hardenCookieOptions<T extends Record<string, unknown>>(
       requested === 0
         ? 0
         : Math.min(requested ?? MAX_AGE_CAP_SECONDS, MAX_AGE_CAP_SECONDS),
-  } as T;
+  } as unknown as T;
 }
