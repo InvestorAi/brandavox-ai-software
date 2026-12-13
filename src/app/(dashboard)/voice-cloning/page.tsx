@@ -8,7 +8,7 @@
 // and keeps the parts that were real: recording or uploading a voice
 // sample, playing it back, and downloading the original file.
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Mic, Square, Upload, Download, AlertCircle, Info } from 'lucide-react';
 
@@ -19,6 +19,33 @@ export default function VoiceCloningPage() {
   const [sampleName, setSampleName] = useState<string | null>(null);
   const [sampleExt, setSampleExt] = useState('webm');
   const [error, setError] = useState<string | null>(null);
+  const [consentName, setConsentName] = useState('');
+  const [consentOwn, setConsentOwn] = useState(false);
+  const [consentUse, setConsentUse] = useState(false);
+  const [consentSavedAt, setConsentSavedAt] = useState<string | null>(null);
+  const consentReady = consentName.trim().length >= 2 && consentOwn && consentUse;
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('zreela-voice-clone-consent');
+      if (raw) {
+        const saved = JSON.parse(raw);
+        setConsentName(saved.name || '');
+        setConsentOwn(!!saved.ownVoice);
+        setConsentUse(!!saved.agreedUse);
+        setConsentSavedAt(saved.at || null);
+      }
+    } catch { /* consent record is best-effort local state */ }
+  }, []);
+
+  const saveConsent = () => {
+    const at = new Date().toISOString();
+    localStorage.setItem('zreela-voice-clone-consent', JSON.stringify({
+      name: consentName.trim(), ownVoice: consentOwn, agreedUse: consentUse, at,
+      statement: 'This is my own voice, or I have the speaker written permission. I will not clone another person voice to impersonate or deceive.',
+    }));
+    setConsentSavedAt(at);
+  };
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -36,6 +63,11 @@ export default function VoiceCloningPage() {
 
   const startRecording = async () => {
     setError(null);
+    if (!consentReady) {
+      setError('Complete the consent declaration first: your name, own voice or written permission, and agreement not to impersonate anyone.');
+      return;
+    }
+    saveConsent();
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       setError('Microphone recording is not supported in this browser. Try Chrome or Edge, or upload a sample instead.');
       return;
@@ -74,6 +106,12 @@ export default function VoiceCloningPage() {
     const file = e.target.files?.[0];
     if (!file) return;
     setError(null);
+    if (!consentReady) {
+      setError('Complete the consent declaration first: your name, own voice or written permission, and agreement not to impersonate anyone.');
+      e.target.value = '';
+      return;
+    }
+    saveConsent();
     const ext = file.name.includes('.') ? file.name.split('.').pop()!.toLowerCase() : 'audio';
     setSample(file, file.name, ext);
   };
@@ -92,7 +130,7 @@ export default function VoiceCloningPage() {
     <div className="space-y-8 font-sans text-xs">
       <PageHeader
         title="Voice Cloning"
-        description="Record or upload a sample of your voice. True voice cloning is not available yet — this page will not pretend otherwise."
+        description="Record or upload a sample of your voice. Consent first, then record or upload your sample. True cloning switches on when the provider is connected."
       />
       <div className="p-4 bg-surface border border-border-custom rounded-card flex items-start gap-3 text-text-muted leading-relaxed">
         <Info className="w-4 h-4 mt-0.5 shrink-0 text-accent" />
@@ -119,6 +157,23 @@ export default function VoiceCloningPage() {
           Read a few sentences aloud in a quiet room, 10–30 seconds is plenty. A clean sample now
           means a better clone when the feature lands.
         </p>
+        <div className="space-y-3 p-4 border border-border-custom rounded-card">
+          <p className="font-semibold text-text-primary">Consent declaration, required before any sample</p>
+          <input value={consentName} onChange={(e) => setConsentName(e.target.value)}
+            placeholder="Your full name"
+            className="w-full px-3 py-2 bg-background border border-border-custom text-text-primary rounded-sm focus:outline-none focus:border-accent" />
+          <label className="flex items-start gap-2 text-text-muted leading-relaxed cursor-pointer">
+            <input type="checkbox" checked={consentOwn} onChange={(e) => setConsentOwn(e.target.checked)} className="mt-0.5 accent-accent" />
+            <span>This is my own voice, or I hold the speaker&apos;s written permission to clone it.</span>
+          </label>
+          <label className="flex items-start gap-2 text-text-muted leading-relaxed cursor-pointer">
+            <input type="checkbox" checked={consentUse} onChange={(e) => setConsentUse(e.target.checked)} className="mt-0.5 accent-accent" />
+            <span>I will not use a cloned voice to impersonate, deceive, or defraud anyone, and I accept removal if I do.</span>
+          </label>
+          {consentSavedAt && consentReady && (
+            <p className="text-[10px] font-mono text-text-muted">Consent recorded on this device {new Date(consentSavedAt).toLocaleString()}</p>
+          )}
+        </div>
         <div className="flex flex-wrap gap-2">
           {isRecording ? (
             <button onClick={stopRecording}

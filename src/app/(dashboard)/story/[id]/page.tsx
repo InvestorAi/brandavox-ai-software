@@ -7,6 +7,7 @@ import {
   ListVideo, Mic, Pause, Play, RefreshCw, Save, ScrollText, Sparkles, Square,
 } from 'lucide-react';
 import { STORY_VOICES, type StoryProject, type StoryScene } from '@/lib/story/types';
+import { resolveVoice } from '@/lib/voice/catalog';
 import { COSTS } from '@/lib/credits/credits';
 import { canAfford, useServerBalance, type ServerBalance } from '@/lib/credits/useServerBalance';
 
@@ -314,24 +315,44 @@ function VoiceStep({ story, patch, setNotice, goNext }: {
   setNotice: (n: string | null) => void;
   goNext: () => void;
 }) {
-  const [voiceId, setVoiceId] = useState<string>(story.voiceId || 'narrator-warm');
-  const [speaking, setSpeaking] = useState(false);
+  const initial = resolveVoice(story.voiceId);
+  const [voiceId, setVoiceId] = useState<string>(initial.voice.id);
+  const [country, setCountry] = useState<string>('All');
+  const [gender, setGender] = useState<string>('All');
+  const [previewing, setPreviewing] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  const preview = () => {
-    if (typeof window === 'undefined' || !window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-    setSpeaking(true);
-    story.scenes.forEach((scene, i) => {
-      const u = new SpeechSynthesisUtterance(scene.voiceover);
-      u.rate = 0.98;
-      if (i === story.scenes.length - 1) u.onend = () => setSpeaking(false);
-      window.speechSynthesis.speak(u);
-    });
-  };
+  const countries = ['All', ...Array.from(new Set(STORY_VOICES.map((v) => v.country)))];
+  const shown = STORY_VOICES.filter(
+    (v) => (country === 'All' || v.country === country) && (gender === 'All' || v.gender === gender)
+  );
 
-  const stop = () => {
-    window.speechSynthesis?.cancel();
-    setSpeaking(false);
+  const previewVoice = async (id: string) => {
+    setPreviewError(null);
+    setPreviewing(id);
+    try {
+      const sample = story.scenes[0]?.voiceover?.slice(0, 220) || 'Welcome to Zreela. This is my voice.';
+      const res = await fetch('/api/voice/synthesize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: sample, voiceId: id, age: 'adult' }),
+      });
+      if (!res.ok) {
+        const json = await res.json().catch(() => null);
+        throw new Error(json?.error || 'Voice preview failed. Try again.');
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      audioRef.current?.pause();
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      audio.onended = () => { setPreviewing(null); URL.revokeObjectURL(url); };
+      await audio.play();
+    } catch (err) {
+      setPreviewing(null);
+      setPreviewError(err instanceof Error ? err.message : 'Voice preview failed. Try again.');
+    }
   };
 
   const save = async () => {
@@ -342,42 +363,52 @@ function VoiceStep({ story, patch, setNotice, goNext }: {
 
   return (
     <section className="space-y-5">
-      <div className="grid md:grid-cols-2 gap-4">
-        {STORY_VOICES.map((v) => (
-          <button
-            key={v.id}
-            onClick={() => setVoiceId(v.id)}
-            className={`text-left bg-surface border rounded-card p-5 transition-colors cursor-pointer ${voiceId === v.id ? 'border-accent' : 'border-border-custom hover:border-accent/50'}`}
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="font-display font-semibold text-text-primary">{v.name}</h3>
-              {voiceId === v.id && <Check className="w-4 h-4 text-accent" />}
-            </div>
-            <p className="text-text-muted text-sm mt-1">{v.note}</p>
-          </button>
+      <div className="flex flex-wrap gap-3 items-center">
+        <select value={country} onChange={(e) => setCountry(e.target.value)}
+          className="px-3 py-2 bg-surface border border-border-custom text-text-primary text-sm rounded-badge focus:outline-none focus:border-accent">
+          {countries.map((c) => <option key={c} value={c}>{c === 'All' ? 'All countries' : c}</option>)}
+        </select>
+        <select value={gender} onChange={(e) => setGender(e.target.value)}
+          className="px-3 py-2 bg-surface border border-border-custom text-text-primary text-sm rounded-badge focus:outline-none focus:border-accent">
+          <option value="All">Male and female</option>
+          <option value="female">Female</option>
+          <option value="male">Male</option>
+        </select>
+        <span className="text-xs text-text-muted">{shown.length} native voices</span>
+      </div>
+      {previewError && <p className="text-sm text-red-400">{previewError}</p>}
+      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4 max-h-[520px] overflow-y-auto pr-1">
+        {shown.map((v) => (
+          <div key={v.id}
+            className={`text-left bg-surface border rounded-card p-5 transition-colors ${voiceId === v.id ? 'border-accent' : 'border-border-custom'}`}>
+            <button onClick={() => setVoiceId(v.id)} className="w-full text-left cursor-pointer">
+              <div className="flex items-center justify-between">
+                <h3 className="font-display font-semibold text-text-primary">{v.name}</h3>
+                {voiceId === v.id && <Check className="w-4 h-4 text-accent" />}
+              </div>
+              <p className="text-text-muted text-sm mt-1">{v.note}</p>
+              <p className="text-[11px] text-text-muted mt-2 font-mono uppercase">
+                {v.gender} · {v.language} · {v.country}
+              </p>
+            </button>
+            <button onClick={() => previewVoice(v.id)} disabled={previewing === v.id}
+              className="mt-3 flex items-center gap-1.5 text-xs border border-border-custom text-text-primary px-3 py-1.5 rounded-badge hover:border-accent disabled:opacity-50 cursor-pointer">
+              <Play className="w-3 h-3" /> {previewing === v.id ? 'Generating…' : 'Hear voice'}
+            </button>
+          </div>
         ))}
       </div>
       <p className="text-xs text-text-muted max-w-2xl">
-        Preview uses your device's speech voice so you can hear pacing and wording before export. In the rendered film, each character's dialogue is voiced with a matched voice and muxed in scene order, with captions burned in.
+        These are real native neural voices, Nigeria first, then Kenya, Tanzania, South Africa and
+        more of Africa. Hear voice generates the actual audio on Zreela servers. In the rendered
+        film, each character is cast by gender, age and region, and narration uses the voice you pick here.
       </p>
-      <div className="flex flex-wrap gap-3">
-        {!speaking ? (
-          <button onClick={preview} className="flex items-center gap-2 border border-border-custom text-text-primary text-sm px-4 py-2.5 rounded-badge hover:border-accent transition-colors cursor-pointer">
-            <Play className="w-4 h-4" /> Preview narration
-          </button>
-        ) : (
-          <button onClick={stop} className="flex items-center gap-2 border border-border-custom text-text-primary text-sm px-4 py-2.5 rounded-badge hover:border-red-400 transition-colors cursor-pointer">
-            <Square className="w-4 h-4" /> Stop
-          </button>
-        )}
-        <button onClick={save} className="flex items-center gap-2 bg-accent text-slate-950 font-semibold text-sm px-5 py-2.5 rounded-badge hover:bg-accent-hover transition-colors cursor-pointer">
-          <Check className="w-4 h-4" /> Use this voice
-        </button>
-      </div>
+      <button onClick={save} className="flex items-center gap-2 bg-accent text-slate-950 font-semibold text-sm px-5 py-2.5 rounded-badge hover:bg-accent-hover transition-colors cursor-pointer">
+        <Check className="w-4 h-4" /> Use this voice
+      </button>
     </section>
   );
 }
-
 /* ---------------- Timeline step ---------------- */
 
 function TimelineStep({ story, goNext }: { story: StoryProject; goNext: () => void }) {

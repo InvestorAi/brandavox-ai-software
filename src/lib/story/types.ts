@@ -1,6 +1,8 @@
 // Story Studio domain types
 // Location: src/lib/story/types.ts
 
+import { NATIVE_VOICES } from '@/lib/voice/catalog';
+
 export type StoryPlatform = 'youtube' | 'tiktok' | 'reels' | 'shorts';
 export type AspectRatio = '16:9' | '9:16' | '1:1' | '4:5';
 export type SceneMotion = 'zoom-in' | 'zoom-out' | 'pan-left' | 'pan-right' | 'static';
@@ -139,9 +141,17 @@ export const ASPECT_DIMENSIONS: Record<AspectRatio, { width: number; height: num
   '4:5': { width: 960, height: 1200 },
 };
 
-export const STORY_VOICES = [
-  { id: 'narrator-warm', name: 'Warm Narrator', note: 'Calm, storybook warmth for tales and lessons' },
-  { id: 'narrator-deep', name: 'Deep Narrator', note: 'Low, serious tone for mystery and history' },
-  { id: 'narrator-bright', name: 'Bright Narrator', note: 'Energetic delivery for Shorts and Reels' },
-  { id: 'clone-mine', name: 'My Cloned Voice', note: 'Your own voice from the Voice Cloning studio' },
-] as const;
+/**
+ * Narration voices offered in Story Studio: the full African native
+ * catalog (Nigeria first). Legacy ids narrator-warm/deep/bright and
+ * clone-mine resolve through resolveVoice() in the voice catalog;
+ * clone-mine is no longer offered until true cloning ships.
+ */
+export const STORY_VOICES = NATIVE_VOICES.map((v) => ({
+  id: v.id,
+  name: `${v.name} (${v.country})`,
+  note: v.note,
+  gender: v.gender,
+  country: v.country,
+  language: v.language,
+}));
