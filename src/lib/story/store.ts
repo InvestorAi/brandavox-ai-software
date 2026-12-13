@@ -4,10 +4,13 @@
 // Two backends, chosen by configuration — never mixed:
 //
 // 1. Supabase (when the account backend is configured): projects live in
-//    the `story_projects` table (migrations 20261204000000_story_studio
-//    + 20261208000000_story_projects_rls). Every query is scoped to the
-//    caller's organisation id, and row-level security enforces the same
-//    scoping at the database. This is the only production backend.
+//    the `story_projects` table. Since the 2026-12-13 security
+//    lock-down the table is server-only at the database (direct REST
+//    access by signed-in users is refused — it allowed render-job /
+//    watermark / rendered-file tampering), so every query here runs
+//    through the service client and is scoped in code to the
+//    organisation resolved from the caller's session or API key.
+//    This is the only production backend.
 //
 // 2. Local JSON file (storyDb.json beside this module): LOCAL
 //    DEVELOPMENT ONLY. It exists so the studio can be developed and
@@ -17,7 +20,6 @@
 import fs from 'fs';
 import path from 'path';
 import { randomUUID } from 'crypto';
-import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import type { StoryProject } from './types';
@@ -58,7 +60,7 @@ function rowToProject(row: StoryProjectRow): StoryProject {
 }
 
 async function listStoriesSupabase(organizationId: string, supabase: any = null): Promise<StoryProject[]> {
-  supabase = supabase ?? (await createClient());
+  supabase = supabase ?? createServiceClient();
   const { data, error } = await supabase
     .from('story_projects')
     .select('*')
@@ -69,7 +71,7 @@ async function listStoriesSupabase(organizationId: string, supabase: any = null)
 }
 
 async function getStorySupabase(id: string, organizationId: string, supabase: any = null): Promise<StoryProject | null> {
-  supabase = supabase ?? (await createClient());
+  supabase = supabase ?? createServiceClient();
   const { data, error } = await supabase
     .from('story_projects')
     .select('*')
@@ -81,7 +83,7 @@ async function getStorySupabase(id: string, organizationId: string, supabase: an
 }
 
 async function saveStorySupabase(story: StoryProject, supabase: any = null): Promise<StoryProject> {
-  supabase = supabase ?? (await createClient());
+  supabase = supabase ?? createServiceClient();
   const stamped: StoryProject = { ...story, updated_at: new Date().toISOString() };
   const row = {
     id: stamped.id,

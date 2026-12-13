@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readMockDb, writeMockDb } from '@/lib/utils/mockDb';
 import { createClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/service';
 import { requirePlatformAdminAccess } from '@/lib/platform/admin-gate';
 
 const isSupabaseConfigured = () => {
@@ -41,14 +42,14 @@ export async function POST(request: NextRequest) {
       const sevenDaysAgoIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
       // Delete old logs
-      const { data, count, error } = await supabase
+      const { data, count, error } = await createServiceClient()
         .from('webhook_logs')
         .delete({ count: 'exact' })
         .lt('created_at', sevenDaysAgoIso);
 
       if (error) {
         return NextResponse.json(
-          { success: false, error: `Supabase delete failed: ${error.message}` },
+          { success: false, error: 'Database pruning failed' },
           { status: 500 }
         );
       }
@@ -57,7 +58,7 @@ export async function POST(request: NextRequest) {
       reclaimedBytes = logsDeleted * 1240; // Simulated scale estimate
 
       // Get remaining count
-      const { count: remainingCount } = await supabase
+      const { count: remainingCount } = await createServiceClient()
         .from('webhook_logs')
         .select('*', { count: 'exact', head: true });
         
@@ -77,7 +78,7 @@ export async function POST(request: NextRequest) {
   } catch (err: any) {
     console.error('Database pruning error:', err);
     return NextResponse.json(
-      { success: false, error: err.message || 'An internal error occurred during database pruning' },
+      { success: false, error: 'An internal error occurred during database pruning' },
       { status: 500 }
     );
   }

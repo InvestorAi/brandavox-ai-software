@@ -7,7 +7,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Lock, Loader2, ArrowRight, Eye, EyeOff, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/client';
 
 const resetSchema = z
   .object({
@@ -42,11 +41,11 @@ export default function ResetPasswordPage() {
     let cancelled = false;
     (async () => {
       try {
-        const supabase = createClient();
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
-        if (!cancelled) setSessionState(user ? 'ready' : 'missing');
+        // Auth cookies are HttpOnly; ask the server whether the
+        // recovery session exists instead of reading it in JS.
+        const res = await fetch('/api/auth/session');
+        const json = await res.json().catch(() => null);
+        if (!cancelled) setSessionState(json?.data?.authenticated ? 'ready' : 'missing');
       } catch {
         if (!cancelled) setSessionState('missing');
       }

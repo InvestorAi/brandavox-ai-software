@@ -12,7 +12,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireStoryAccess } from '@/lib/story/access';
 import { resolveAIProvider, MockAIProvider } from '@/lib/ai/provider';
 import { CREDIT_COSTS } from '@/config/pricing';
-import { chargeCredits, checkCredits, checkRateLimit } from '@/lib/credits/server';
+import { checkRateLimit, getOrgPlan, refundCredits, reserveCredits } from '@/lib/credits/server';
 
 export const runtime = 'nodejs';
 export const maxDuration = 120;
@@ -67,13 +67,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const creditCheck = await checkCredits(access.organizationId, {
-      text: CREDIT_COSTS.translation,
-    });
-    if (creditCheck && !creditCheck.sufficient) {
+    // Plan gate (audit M3): translation is a paid-plan feature.
+    const plan = await getOrgPlan(access.organizationId);
+    if (!plan.features.translation) {
       return NextResponse.json(
-        { success: false, data: null, error: "Your plan's text credits for this period are used up." },
-        { status: 402 }
+        { success: false, data: null, error: 'Script translation is not included in your plan. Upgrade your plan to use it — see /pricing.' },
+        { status: 403 }
       );
     }
 
@@ -83,11 +82,22 @@ export async function POST(request: NextRequest) {
         {
           success: false,
           data: null,
-          error: 'Translation is not available right now — no AI provider is configured. Nothing was charged.',
+          error: 'Translation is not available right now. Nothing was charged.',
         },
         { status: 503 }
       );
     }
+
+    const reservation = await reserveCredits(access.organizationId, {
+      text: CREDIT_COSTS.translation,
+    });
+    if (reservation && !reservation.sufficient) {
+      return NextResponse.json(
+        { success: false, data: null, error: "Your plan's text credits for this period are used up." },
+        { status: 402 }
+      );
+    }
+    const balance = reservation?.balance ?? null;
 
     const systemPrompt =
       'You are a professional translator for video scripts and marketing copy. ' +
@@ -115,6 +125,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (!translation) {
+      await refundCredits(access.organizationId, { text: CREDIT_COSTS.translation });
       console.error('Translation failed:', lastError);
       return NextResponse.json(
         {
@@ -125,10 +136,6 @@ export async function POST(request: NextRequest) {
         { status: 502 }
       );
     }
-
-    const balance = await chargeCredits(access.organizationId, {
-      text: CREDIT_COSTS.translation,
-    });
 
     return NextResponse.json({
       success: true,

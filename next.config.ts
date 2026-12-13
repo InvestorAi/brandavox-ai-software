@@ -3,22 +3,31 @@ import type { NextConfig } from "next";
 // Baseline response headers for every route. Clickjacking is covered by
 // both frame-ancestors and X-Frame-Options.
 //
-// CSP rationale: Next's inline bootstrap scripts and the app's inline styles
-// require 'unsafe-inline' for script-src/style-src (no nonce plumbing yet).
-// Generated images/media are served over https (Supabase storage,
-// Pollinations), so img-src/media-src allow https: plus data:/blob: for
-// client-side previews. The browser client talks to Supabase over https and
-// wss (realtime), hence connect-src https: wss:. Google Fonts is loaded via
-// a CSS @import in globals.css, so style-src/font-src additionally allow the
-// two Google Fonts hosts. Everything else defaults to 'self'; objects are
-// banned outright and forms may only post back to this origin.
+// CSP rationale (tightened 2026-12-13, audit M1): Next's inline
+// bootstrap scripts and the app's inline styles still require
+// 'unsafe-inline' for script-src/style-src (no nonce plumbing yet —
+// tracked as remaining work). Everything else is host-scoped:
+// images/media only from this origin, the library photo host and
+// this project's own storage; connections only to this origin and
+// the account backend (https + wss). Google Fonts is loaded via a
+// CSS @import in globals.css, so style-src/font-src additionally
+// allow the two Google Fonts hosts. Objects are banned outright
+// and forms may only post back to this origin.
+const supabaseOrigin = (() => {
+  try {
+    return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || "").origin;
+  } catch {
+    return "";
+  }
+})();
+const supabaseWs = supabaseOrigin.replace(/^https:/, "wss:");
 const contentSecurityPolicy = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "img-src 'self' data: blob: https:",
-  "media-src 'self' blob: https:",
-  "connect-src 'self' https: wss:",
+  `img-src 'self' data: blob: https://images.unsplash.com ${supabaseOrigin}`.trim(),
+  `media-src 'self' blob: ${supabaseOrigin}`.trim(),
+  `connect-src 'self' ${supabaseOrigin} ${supabaseWs} https://*.ingest.sentry.io https://*.ingest.de.sentry.io`.trim(),
   "font-src 'self' data: https://fonts.gstatic.com",
   "worker-src 'self' blob:",
   "object-src 'none'",

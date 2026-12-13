@@ -13,7 +13,8 @@ import { getStory, saveStory } from '@/lib/story/store';
 import { requireStoryAccess } from '@/lib/story/access';
 import { renderMp4 } from '@/lib/story/render';
 import { CREDIT_COSTS } from '@/config/pricing';
-import { chargeCredits, checkCredits, checkRateLimit } from '@/lib/credits/server';
+import { checkRateLimit, refundCredits, reserveCredits } from '@/lib/credits/server';
+import { stripStoryInternals } from '@/lib/story/validate';
 
 function tooManyRequests(retryAfterSeconds: number) {
   return NextResponse.json(
@@ -57,11 +58,28 @@ export async function POST(
         { status: 400 }
       );
     }
+    if (story.scenes.length > 60) {
+      return NextResponse.json(
+        { success: false, data: null, error: 'This story has too many scenes to render' },
+        { status: 400 }
+      );
+    }
+    // Dedupe: a queued/rendering job is returned as-is, never
+    // overwritten or charged twice (audit M5).
+    if (story.renderJob?.state === 'queued' || story.renderJob?.state === 'rendering') {
+      return NextResponse.json({
+        success: true,
+        data: { story: stripStoryInternals(story), queued: true },
+        error: null,
+      });
+    }
 
-    const creditCheck = await checkCredits(access.organizationId, {
+    const reservation = await reserveCredits(access.organizationId, {
       renders: CREDIT_COSTS.render,
     });
-    if (creditCheck && !creditCheck.sufficient) return creditsUsedUp();
+    if (reservation && !reservation.sufficient) return creditsUsedUp();
+    const balance = reservation?.balance ?? null;
+    try {
 
     // Free-plan renders carry the Zreela watermark overlay; paid
     // plans render clean (pricing.ts features.noWatermark).
@@ -75,13 +93,10 @@ export async function POST(
         renderedFile: `${story.id}.mp4`,
         status: 'exported',
       });
-      const balance = await chargeCredits(access.organizationId, {
-        renders: CREDIT_COSTS.render,
-      });
       return NextResponse.json({
         success: true,
         data: {
-          story: saved,
+          story: stripStoryInternals(saved),
           queued: false,
           durationSeconds: result.totalDuration,
           captionsBurned: result.captionsBurned,
@@ -101,15 +116,16 @@ export async function POST(
         watermark,
       },
     });
-    const balance = await chargeCredits(access.organizationId, {
-      renders: CREDIT_COSTS.render,
-    });
     return NextResponse.json({
       success: true,
-      data: { story: saved, queued: true },
+      data: { story: stripStoryInternals(saved), queued: true },
       meta: balance ? { credits: balance } : undefined,
       error: null,
     });
+    } catch (innerErr) {
+      await refundCredits(access.organizationId, { renders: CREDIT_COSTS.render });
+      throw innerErr;
+    }
   } catch (err) {
     // Render errors can carry tool output — keep the detail in the
     // server log and return a plain message to the caller.

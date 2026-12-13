@@ -153,41 +153,46 @@ export const recoveryAgentSchema = z.object({
 });
 
 export const storyAgentSchema = z.object({
-  title: z.string(),
-  hook: z.string(),
-  logline: z.string(),
+  title: z.string().max(200),
+  hook: z.string().max(1000),
+  logline: z.string().max(1000),
   // Dialogue-shaped scripts only: the cast list with voice profiles.
   characters: z
     .array(
       z.object({
-        name: z.string(),
+        name: z.string().max(80),
         voice: z.object({
           gender: z.enum(['male', 'female']),
           age: z.enum(['child', 'young', 'adult', 'elder']),
-          region: z.string(),
+          region: z.string().max(80),
         }),
       })
     )
+    .max(20)
     .optional(),
-  scenes: z.array(
-    z.object({
-      sceneNumber: z.number(),
-      act: z.union([z.literal(1), z.literal(2), z.literal(3)]),
-      visual: z.string(),
-      imagePrompt: z.string(),
-      voiceover: z.string(),
-      // Dialogue-shaped scripts only: speaker-tagged spoken lines.
-      dialogue: z
-        .array(z.object({ speaker: z.string(), text: z.string() }))
-        .optional(),
-      caption: z.string(),
-      duration: z.number(),
-      motion: z.enum(['zoom-in', 'zoom-out', 'pan-left', 'pan-right', 'static']),
-    })
-  ),
-  music: z.string(),
-  cta: z.string(),
-  editingDirections: z.string(),
+  scenes: z
+    .array(
+      z.object({
+        sceneNumber: z.number(),
+        act: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+        visual: z.string().max(1000),
+        imagePrompt: z.string().max(1000),
+        voiceover: z.string().max(2000),
+        // Dialogue-shaped scripts only: speaker-tagged spoken lines.
+        dialogue: z
+          .array(z.object({ speaker: z.string().max(80), text: z.string().max(1000) }))
+          .max(40)
+          .optional(),
+        caption: z.string().max(500),
+        duration: z.number().min(1).max(30),
+        motion: z.enum(['zoom-in', 'zoom-out', 'pan-left', 'pan-right', 'static']),
+      })
+    )
+    .min(1)
+    .max(60),
+  music: z.string().max(500),
+  cta: z.string().max(500),
+  editingDirections: z.string().max(2000),
 });
 
 const agentSchemas: Record<AgentType, z.ZodSchema<any>> = {
@@ -341,10 +346,11 @@ export async function runAgent<T>({
 
     const durationMs = Date.now() - startTime;
     if (lastFailure) {
+      console.error(`Agent '${agent}' output failed validation:`, lastFailure);
       return {
         success: false,
         data: null,
-        error: lastFailure,
+        error: 'Generation could not be completed just now. Nothing was charged — please try again.',
         meta: {
           tokensUsed,
           model: modelName,
@@ -400,7 +406,7 @@ export async function runAgent<T>({
     return {
       success: false,
       data: null,
-      error: err.message || 'Unknown internal agent execution error',
+      error: 'Generation could not be completed just now. Nothing was charged — please try again.',
       meta: {
         tokensUsed: 0,
         model: 'failed',

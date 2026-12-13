@@ -10,12 +10,10 @@
 //      monthly request quota (by plan) — 429 + Retry-After + headers.
 //   4. Usage counting and last-used stamping.
 //
-// Rate/usage state lives in the platform organisation's feature_flags
-// document, the same store the credit ledger uses
-// (src/lib/credits/server.ts) under its own reserved keys, so counts
-// survive restarts and are shared across instances. Like the credit
-// ledger, read-modify-write races can only over-record, never lose
-// usage silently.
+// Rate/usage state is counted atomically in Postgres
+// (zreela_api_hit, migration 20261213000001) once that migration is
+// applied; until then it falls back to the legacy platform
+// feature_flags document. Invalid-key guessing is throttled per IP.
 //
 // Errors are plain and neutral: no provider names, no internal detail.
 
@@ -23,7 +21,8 @@ import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/service';
 import { isSupabaseConfigured, isProduction } from '@/lib/supabase/config';
-import { getOrgPlan } from '@/lib/credits/server';
+import { getOrgPlan, isMissingRpc } from '@/lib/credits/server';
+import { clientIp, ipRateLimit } from '@/lib/security/rate-limit';
 import type { PlanTier } from '@/config/pricing';
 import {
   apiLimitsForPlan,
@@ -116,6 +115,13 @@ async function readFlags(): Promise<Record<string, unknown>> {
 async function writeFlagsKey(key: string, value: unknown): Promise<void> {
   const supabase = createServiceClient();
   const orgId = await platformOrgId();
+  const { error: rpcError } = await supabase.rpc('zreela_platform_flags_set', {
+    p_org: orgId,
+    p_key: key,
+    p_value: value,
+  });
+  if (!rpcError) return;
+  if (!isMissingRpc(rpcError)) throw new Error('platform store write failed');
   const { data } = await supabase
     .from('feature_flags')
     .select('flags')
@@ -169,6 +175,20 @@ export async function getApiUsage(organizationId: string): Promise<{
   requestsThisMonth: number;
   byRoute: Record<string, number>;
 }> {
+  const supabase = createServiceClient();
+  const { data: rows, error } = await supabase
+    .from('zreela_api_usage')
+    .select('total, by_route')
+    .eq('organization_id', organizationId)
+    .eq('period', periodOf())
+    .maybeSingle();
+  if (!error && rows) {
+    return {
+      period: periodOf(),
+      requestsThisMonth: Number(rows.total) || 0,
+      byRoute: (rows.by_route as Record<string, number>) ?? {},
+    };
+  }
   const flags = await readFlags();
   const doc = (flags[USAGE_KEY] as Record<string, OrgUsage>) ?? {};
   const rec = doc[organizationId];
@@ -218,6 +238,14 @@ export async function withPublicApi(
       .maybeSingle();
 
     if (!keyRow) {
+      // Throttle key guessing per IP (audit M2): after 30 invalid
+      // keys a minute from one address, further attempts wait.
+      const guess = ipRateLimit(`v1-invalid-key:${clientIp(request)}`, 30, 60_000);
+      if (!guess.allowed) {
+        return apiError(429, 'rate_limited', 'Too many invalid API keys from this address. Wait a minute and try again.', {
+          'Retry-After': String(guess.retryAfterSeconds),
+        });
+      }
       return apiError(401, 'invalid_api_key', 'That API key is not valid. Check the key or create a new one in your dashboard under Developer.', {
         'WWW-Authenticate': 'Bearer',
       });
@@ -237,7 +265,47 @@ export async function withPublicApi(
     const now = Date.now();
     const windowMs = 60_000;
 
-    // --- per-key rate limit (fixed one-minute window) ---
+    // --- atomic per-key rate limit + monthly quota (post-migration) ---
+    const { data: hitRows, error: hitError } = await supabase.rpc('zreela_api_hit', {
+      p_key_id: String(keyRow.id),
+      p_org: organizationId,
+      p_period: periodOf(),
+      p_route: options.route,
+      p_rpm: limits.requestsPerMinute,
+      p_monthly: limits.requestsPerMonth,
+    });
+    if (!hitError) {
+      const hit = Array.isArray(hitRows) ? hitRows[0] : hitRows;
+      const windowStartMs = hit?.window_start ? new Date(hit.window_start).getTime() : now;
+      const resetSeconds = Math.max(1, Math.ceil((windowStartMs + windowMs - now) / 1000));
+      const rateHeaders: Record<string, string> = {
+        'X-RateLimit-Limit': String(limits.requestsPerMinute),
+        'X-RateLimit-Remaining': String(
+          Math.max(0, limits.requestsPerMinute - (Number(hit?.rate_count) || 0))
+        ),
+        'X-RateLimit-Reset': String(Math.ceil((windowStartMs + windowMs) / 1000)),
+      };
+      if (!hit?.allowed && hit?.reason === 'rate') {
+        return apiError(
+          429,
+          'rate_limited',
+          'Too many requests for this key. Wait for the rate-limit window to reset and try again.',
+          { ...rateHeaders, 'Retry-After': String(resetSeconds) }
+        );
+      }
+      if (!hit?.allowed) {
+        return apiError(
+          429,
+          'monthly_quota_exceeded',
+          `Your ${plan.name} plan includes ${limits.requestsPerMonth.toLocaleString('en-NG')} API requests a month and this month's allowance is used up. It resets next month, or upgrade your plan for a higher allowance.`,
+          { ...rateHeaders, 'Retry-After': String(secondsToNextMonth()) }
+        );
+      }
+      return await runHandler(supabase, keyRow, organizationId, plan, limits, handler, rateHeaders);
+    }
+    if (!isMissingRpc(hitError)) throw new Error('api metering failed');
+
+    // --- legacy fallback until the lock-down migration is applied ---
     const flags = await readFlags();
     const rateDoc: Record<string, RateBucket> = {
       ...((flags[RATE_KEY] as Record<string, RateBucket>) ?? {}),
@@ -269,7 +337,6 @@ export async function withPublicApi(
       );
     }
 
-    // --- monthly workspace quota + usage counting ---
     const usageDoc: Record<string, OrgUsage> = {
       ...((flags[USAGE_KEY] as Record<string, OrgUsage>) ?? {}),
     };
@@ -291,31 +358,43 @@ export async function withPublicApi(
     usageDoc[organizationId] = usage;
     await writeFlagsKey(USAGE_KEY, usageDoc);
 
-    // Last-used stamp (best effort; never blocks the request).
-    await supabase
-      .from('api_keys')
-      .update({ last_used_at: new Date().toISOString() })
-      .eq('id', keyRow.id)
-      .then(() => undefined, () => undefined);
-
-    const ctx: ApiContext = {
-      organizationId,
-      keyId: keyRow.id as string,
-      keyName: keyRow.name as string,
-      scopes: (keyRow.scopes as ApiScope[]) ?? [],
-      plan,
-      limits,
-    };
-
-    const response = await handler(ctx);
-    for (const [name, value] of Object.entries({ ...CORS_HEADERS, ...rateHeaders })) {
-      response.headers.set(name, value);
-    }
-    return response;
+    return await runHandler(supabase, keyRow, organizationId, plan, limits, handler, rateHeaders);
   } catch (err) {
     console.error('Public API error:', err);
     return apiError(500, 'server_error', 'Something went wrong on our side. Please try again.');
   }
+}
+
+async function runHandler(
+  supabase: ReturnType<typeof createServiceClient>,
+  keyRow: { id: unknown; name: unknown; scopes: unknown },
+  organizationId: string,
+  plan: PlanTier,
+  limits: ApiPlanLimits,
+  handler: (ctx: ApiContext) => Promise<NextResponse>,
+  rateHeaders: Record<string, string>
+): Promise<NextResponse> {
+  // Last-used stamp (best effort; never blocks the request).
+  await supabase
+    .from('api_keys')
+    .update({ last_used_at: new Date().toISOString() })
+    .eq('id', keyRow.id as string)
+    .then(() => undefined, () => undefined);
+
+  const ctx: ApiContext = {
+    organizationId,
+    keyId: keyRow.id as string,
+    keyName: keyRow.name as string,
+    scopes: (keyRow.scopes as ApiScope[]) ?? [],
+    plan,
+    limits,
+  };
+
+  const response = await handler(ctx);
+  for (const [name, value] of Object.entries({ ...CORS_HEADERS, ...rateHeaders })) {
+    response.headers.set(name, value);
+  }
+  return response;
 }
 
 /** Plan-feature gate with an honest upgrade message. */

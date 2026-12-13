@@ -7,12 +7,14 @@ import { requireStoryAccess } from '@/lib/story/access';
 import { generateSceneImage } from '@/lib/story/storyboard';
 import { CREDIT_COSTS } from '@/config/pricing';
 import {
-  chargeCredits,
-  checkCredits,
-  checkFreeImageCap,
   checkRateLimit,
-  recordFreeImageGeneration,
+  refundCredits,
+  releaseFreeImageCap,
+  reserveCredits,
+  reserveFreeImageCap,
+  type CreditBalance,
 } from '@/lib/credits/server';
+import { stripStoryInternals } from '@/lib/story/validate';
 
 function tooManyRequests(retryAfterSeconds: number) {
   return NextResponse.json(
@@ -65,24 +67,29 @@ export async function POST(
       story.scenes.filter(isTargeted).map((s) => s.sceneNumber)
     );
     const targetedCount = targetedNumbers.size;
+    // Reserve credits + free-cap slots before generation; unused
+    // reservations are refunded/released after (audit H2).
+    let balance: CreditBalance | null = null;
     if (targetedCount > 0) {
-      const creditCheck = await checkCredits(access.organizationId, {
+      const reservation = await reserveCredits(access.organizationId, {
         images: targetedCount * CREDIT_COSTS.image,
       });
-      if (creditCheck && !creditCheck.sufficient) return creditsUsedUp();
-      // Free-plan guardrail: same global daily cap as the Image studio.
-      const capCheck = await checkFreeImageCap(
+      if (reservation && !reservation.sufficient) return creditsUsedUp();
+      balance = reservation?.balance ?? null;
+      const capReservation = await reserveFreeImageCap(
         access.organizationId,
         access.email,
         targetedCount
       );
-      if (!capCheck.allowed) {
+      if (!capReservation.allowed) {
+        await refundCredits(access.organizationId, { images: targetedCount * CREDIT_COSTS.image });
         return NextResponse.json(
-          { success: false, data: null, error: capCheck.message },
+          { success: false, data: null, error: capReservation.message },
           { status: 429 }
         );
       }
     }
+    try {
 
     // Limited concurrency: the free generation route rate-limits bursts,
     // so scenes are produced two at a time (each with its own retries).
@@ -118,21 +125,24 @@ export async function POST(
     const generatedCount = scenes.filter(
       (s) => targetedNumbers.has(s.sceneNumber) && s.imageUrl
     ).length;
-    if (generatedCount > 0) {
-      await recordFreeImageGeneration(access.organizationId, access.email, generatedCount);
+    const unused = Math.max(0, targetedCount - generatedCount);
+    if (unused > 0) {
+      await refundCredits(access.organizationId, { images: unused * CREDIT_COSTS.image });
+      await releaseFreeImageCap(access.organizationId, access.email, unused);
     }
-    const balance =
-      generatedCount > 0
-        ? await chargeCredits(access.organizationId, {
-            images: generatedCount * CREDIT_COSTS.image,
-          })
-        : null;
     return NextResponse.json({
       success: true,
-      data: saved,
+      data: stripStoryInternals(saved),
       meta: balance ? { credits: balance } : undefined,
       error: null,
     });
+    } catch (innerErr) {
+      if (targetedCount > 0) {
+        await refundCredits(access.organizationId, { images: targetedCount * CREDIT_COSTS.image });
+        await releaseFreeImageCap(access.organizationId, access.email, targetedCount);
+      }
+      throw innerErr;
+    }
   } catch (err) {
     console.error('Error building storyboard:', err);
     return NextResponse.json(

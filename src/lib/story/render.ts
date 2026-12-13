@@ -16,6 +16,7 @@ import fs from 'fs';
 import path from 'path';
 import { ASPECT_DIMENSIONS, type StoryProject, type StoryScene } from './types';
 import { imageForPrompt } from './storyboard';
+import { fetchBytesBounded } from '@/lib/security/fetch-guard';
 
 const FPS = 25;
 
@@ -147,22 +148,27 @@ async function fetchSceneImage(rawUrl: string, sceneIndex: number): Promise<Buff
   if (parsed.protocol !== 'https:' || !ALLOWED_IMAGE_HOSTS.has(parsed.hostname)) {
     throw new Error(`Scene ${sceneIndex + 1} image is not from the storyboard image library`);
   }
-  const res = await fetch(parsed.toString(), {
-    signal: AbortSignal.timeout(IMAGE_FETCH_TIMEOUT_MS),
-    redirect: 'error',
+  // Supabase-hosted stills must be this project's story-images bucket.
+  try {
+    const own = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || '');
+    if (
+      parsed.hostname === own.hostname &&
+      !parsed.pathname.startsWith('/storage/v1/object/public/story-images/')
+    ) {
+      throw new Error(`Scene ${sceneIndex + 1} image is not from the storyboard image library`);
+    }
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('storyboard image library')) throw err;
+  }
+  const result = await fetchBytesBounded(parsed.toString(), {
+    timeoutMs: IMAGE_FETCH_TIMEOUT_MS,
+    maxBytes: MAX_IMAGE_BYTES,
+    requireImageContentType: true,
   });
-  if (!res.ok) {
-    throw new Error(`Could not fetch scene image ${sceneIndex + 1} (HTTP ${res.status})`);
+  if (!result || result.status < 200 || result.status >= 300) {
+    throw new Error(`Could not fetch scene image ${sceneIndex + 1}`);
   }
-  const contentType = res.headers.get('content-type') || '';
-  if (!contentType.startsWith('image/')) {
-    throw new Error(`Scene ${sceneIndex + 1} did not return an image`);
-  }
-  const buf = Buffer.from(await res.arrayBuffer());
-  if (buf.byteLength > MAX_IMAGE_BYTES) {
-    throw new Error(`Scene ${sceneIndex + 1} image is too large`);
-  }
-  return buf;
+  return result.bytes;
 }
 
 export async function renderMp4(

@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 
 type Aspect = '16:9' | '9:16' | '1:1';
-type Source = 'ai' | 'stock-openverse' | 'stock-wikimedia';
+type Source = 'ai';
 
 interface GeneratedImage {
   id: string;
@@ -36,8 +36,6 @@ const STYLES: Array<{ name: string; value: string; directive: string }> = [
 
 const SOURCE_LABEL: Record<Source, string> = {
   ai: 'AI generated',
-  'stock-openverse': 'Stock photo',
-  'stock-wikimedia': 'Stock photo',
 };
 
 export default function ImageGeneratorPage() {

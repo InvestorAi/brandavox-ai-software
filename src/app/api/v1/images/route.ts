@@ -9,7 +9,7 @@ import { generateStudioImage } from '@/lib/story/storyboard';
 import type { AspectRatio } from '@/lib/story/types';
 import { CREDIT_COSTS } from '@/config/pricing';
 import {
-  chargeCredits, checkCredits, checkFreeImageCap, checkRateLimit, recordFreeImageGeneration,
+  checkRateLimit, refundCredits, releaseFreeImageCap, reserveCredits, reserveFreeImageCap,
 } from '@/lib/credits/server';
 
 export const runtime = 'nodejs';
@@ -36,13 +36,18 @@ export async function POST(request: NextRequest) {
     if (prompt.length > 1000) return apiError(400, 'validation_error', 'That description is too long — keep it under 1,000 characters.');
     const aspect: AspectRatio = ASPECTS.includes(body?.aspect) ? body.aspect : '16:9';
 
-    const creditCheck = await checkCredits(ctx.organizationId, { images: CREDIT_COSTS.image });
-    if (creditCheck && !creditCheck.sufficient) return creditsError('image');
-
-    const capCheck = await checkFreeImageCap(ctx.organizationId, null);
-    if (!capCheck.allowed) {
-      return apiError(429, 'free_generation_paused', capCheck.message ?? 'Free image generation is paused for today — back tomorrow. Paid plans are unaffected.');
+    const reservation = await reserveCredits(ctx.organizationId, { images: CREDIT_COSTS.image });
+    if (reservation && !reservation.sufficient) return creditsError('image');
+    const balance = reservation?.balance ?? null;
+    const capReservation = await reserveFreeImageCap(ctx.organizationId, null);
+    if (!capReservation.allowed) {
+      await refundCredits(ctx.organizationId, { images: CREDIT_COSTS.image });
+      return apiError(429, 'free_generation_paused', capReservation.message ?? 'Free image generation is paused for today — back tomorrow. Paid plans are unaffected.');
     }
+    const giveBack = async () => {
+      await refundCredits(ctx.organizationId, { images: CREDIT_COSTS.image });
+      await releaseFreeImageCap(ctx.organizationId, null);
+    };
 
     const { watermarkRequiredForOrg } = await import('@/lib/story/watermark');
     const watermark = await watermarkRequiredForOrg(ctx.organizationId);
@@ -54,11 +59,10 @@ export async function POST(request: NextRequest) {
       image = null;
     }
     if (!image) {
+      await giveBack();
       return apiError(502, 'generation_failed', 'Image generation could not be completed just now. Nothing was charged — please try again.');
     }
 
-    await recordFreeImageGeneration(ctx.organizationId, null);
-    const balance = await chargeCredits(ctx.organizationId, { images: CREDIT_COSTS.image });
     return apiOk(
       { url: image.url, watermarked: image.watermarked ?? false, prompt, aspect },
       201,

@@ -10,10 +10,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { AUTH_UNAVAILABLE_MESSAGE, isSupabaseConfigured } from '@/lib/supabase/config';
 import { z } from 'zod';
+import { clientIp, ipRateLimit } from '@/lib/security/rate-limit';
 
 const loginSchema = z.object({
-  email: z.string().email('Invalid email address'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
+  email: z.string().email('Invalid email address').max(254),
+  password: z.string().min(6, 'Password must be at least 6 characters').max(128),
 });
 
 export async function POST(request: NextRequest) {
@@ -40,6 +41,16 @@ export async function POST(request: NextRequest) {
     }
 
     const { email, password } = result.data;
+    // Credential-guessing brake (audit M2): per IP and per IP+account.
+    const ip = clientIp(request);
+    const byIp = ipRateLimit(`login-ip:${ip}`, 20, 15 * 60_000);
+    const byAccount = ipRateLimit(`login-acct:${ip}:${email.toLowerCase()}`, 10, 15 * 60_000);
+    if (!byIp.allowed || !byAccount.allowed) {
+      return NextResponse.json(
+        { success: false, data: null, error: 'Too many sign-in attempts. Wait a few minutes and try again.' },
+        { status: 429, headers: { 'Retry-After': String(Math.max(byIp.retryAfterSeconds, byAccount.retryAfterSeconds)) } }
+      );
+    }
     const supabase = await createClient();
 
     const { data, error } = await supabase.auth.signInWithPassword({

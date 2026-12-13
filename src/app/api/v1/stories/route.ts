@@ -8,7 +8,7 @@ import { runAgent } from '@/lib/ai/agentRouter';
 import type { StoryAgentOutput } from '@/types/ai.types';
 import { listStoriesForApi, newStoryId, saveStoryForApi } from '@/lib/story/store';
 import { CREDIT_COSTS } from '@/config/pricing';
-import { chargeCredits, checkCredits, checkRateLimit } from '@/lib/credits/server';
+import { checkRateLimit, refundCredits, reserveCredits } from '@/lib/credits/server';
 import type { AspectRatio, StoryPlatform, StoryProject } from '@/lib/story/types';
 
 export const runtime = 'nodejs';
@@ -48,15 +48,17 @@ export async function POST(request: NextRequest) {
     const aspectRatio: AspectRatio = ASPECTS.includes(body?.aspectRatio) ? body.aspectRatio : '16:9';
     const format = body?.format === 'dialogue' ? 'dialogue' : undefined;
 
-    const creditCheck = await checkCredits(ctx.organizationId, { text: CREDIT_COSTS.storyScript });
-    if (creditCheck && !creditCheck.sufficient) return creditsError('text');
-
+    const reservation = await reserveCredits(ctx.organizationId, { text: CREDIT_COSTS.storyScript });
+    if (reservation && !reservation.sufficient) return creditsError('text');
+    const balance = reservation?.balance ?? null;
+    try {
     const aiResult = await runAgent<StoryAgentOutput>({
       organizationId: ctx.organizationId,
       agent: 'story',
       userInput: { idea, niche, platform, aspectRatio, ...(format ? { format } : {}) },
     });
     if (!aiResult.success || !aiResult.data) {
+      await refundCredits(ctx.organizationId, { text: CREDIT_COSTS.storyScript });
       return apiError(502, 'generation_failed', 'The story could not be written just now. Nothing was charged — please try again.');
     }
 
@@ -84,7 +86,10 @@ export async function POST(request: NextRequest) {
       updated_at: now,
     };
     const saved = await saveStoryForApi(project);
-    const balance = await chargeCredits(ctx.organizationId, { text: CREDIT_COSTS.storyScript });
     return apiOk(publicStory(saved), 201, balance ? { credits: balance } : undefined);
+    } catch (err) {
+      await refundCredits(ctx.organizationId, { text: CREDIT_COSTS.storyScript });
+      throw err;
+    }
   });
 }

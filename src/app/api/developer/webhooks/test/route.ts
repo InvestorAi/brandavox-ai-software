@@ -3,6 +3,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/service';
 import { readMockDb, writeMockDb, MockWebhookLog } from '@/lib/utils/mockDb';
 import { requirePlatformAdminAccess } from '@/lib/platform/admin-gate';
 
@@ -109,7 +110,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { data: userData, error: userError } = await supabase
+    const { data: userData, error: userError } = await createServiceClient()
       .from('users')
       .select('organization_id')
       .eq('id', user.id)
@@ -124,7 +125,7 @@ export async function POST(request: NextRequest) {
 
     try {
       // Fetch webhook to confirm ownership
-      const { data: webhook, error: webhookQueryError } = await supabase
+      const { data: webhook, error: webhookQueryError } = await createServiceClient()
         .from('webhooks')
         .select('id')
         .eq('id', webhookId)
@@ -139,7 +140,7 @@ export async function POST(request: NextRequest) {
       }
 
       // Write test log to database
-      const { data: log, error: insertError } = await supabase
+      const { data: log, error: insertError } = await createServiceClient()
         .from('webhook_logs')
         .insert({
           organization_id: userData.organization_id,
@@ -186,7 +187,7 @@ export async function POST(request: NextRequest) {
   } catch (err: any) {
     console.error('Error running simulated webhook test:', err.message);
     return NextResponse.json(
-      { success: false, data: null, error: err.message || 'Server error' },
+      { success: false, data: null, error: 'Server error' },
       { status: 500 }
     );
   }

@@ -10,7 +10,7 @@ import { getStoryForApi, saveStoryForApi } from '@/lib/story/store';
 import { generateSceneImage } from '@/lib/story/storyboard';
 import { CREDIT_COSTS } from '@/config/pricing';
 import {
-  chargeCredits, checkCredits, checkFreeImageCap, checkRateLimit, recordFreeImageGeneration,
+  checkRateLimit, refundCredits, releaseFreeImageCap, reserveCredits, reserveFreeImageCap, type CreditBalance,
 } from '@/lib/credits/server';
 
 export const runtime = 'nodejs';
@@ -41,16 +41,21 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
       sceneNumber ? s.sceneNumber === sceneNumber : regenerateAll || !s.imageUrl;
     const targetedNumbers = new Set(story.scenes.filter(isTargeted).map((s) => s.sceneNumber));
 
-    if (targetedNumbers.size > 0) {
-      const creditCheck = await checkCredits(ctx.organizationId, {
-        images: targetedNumbers.size * CREDIT_COSTS.image,
+    const targetedCount = targetedNumbers.size;
+    let balance: CreditBalance | null = null;
+    if (targetedCount > 0) {
+      const reservation = await reserveCredits(ctx.organizationId, {
+        images: targetedCount * CREDIT_COSTS.image,
       });
-      if (creditCheck && !creditCheck.sufficient) return creditsError('image');
-      const capCheck = await checkFreeImageCap(ctx.organizationId, null, targetedNumbers.size);
-      if (!capCheck.allowed) {
-        return apiError(429, 'free_generation_paused', capCheck.message ?? 'Free image generation is paused for today — back tomorrow. Paid plans are unaffected.');
+      if (reservation && !reservation.sufficient) return creditsError('image');
+      balance = reservation?.balance ?? null;
+      const capReservation = await reserveFreeImageCap(ctx.organizationId, null, targetedCount);
+      if (!capReservation.allowed) {
+        await refundCredits(ctx.organizationId, { images: targetedCount * CREDIT_COSTS.image });
+        return apiError(429, 'free_generation_paused', capReservation.message ?? 'Free image generation is paused for today — back tomorrow. Paid plans are unaffected.');
       }
     }
+    try {
 
     const queue = [...story.scenes];
     const byNumber = new Map<number, (typeof story.scenes)[number]>();
@@ -81,12 +86,18 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
       status: scenes.every((s) => s.imageUrl) ? 'storyboard_ready' : story.status,
     });
     const generatedCount = scenes.filter((s) => targetedNumbers.has(s.sceneNumber) && s.imageUrl).length;
-    if (generatedCount > 0) {
-      await recordFreeImageGeneration(ctx.organizationId, null, generatedCount);
+    const unused = Math.max(0, targetedCount - generatedCount);
+    if (unused > 0) {
+      await refundCredits(ctx.organizationId, { images: unused * CREDIT_COSTS.image });
+      await releaseFreeImageCap(ctx.organizationId, null, unused);
     }
-    const balance = generatedCount > 0
-      ? await chargeCredits(ctx.organizationId, { images: generatedCount * CREDIT_COSTS.image })
-      : null;
     return apiOk(publicStory(saved), 200, balance ? { credits: balance } : undefined);
+    } catch (err) {
+      if (targetedCount > 0) {
+        await refundCredits(ctx.organizationId, { images: targetedCount * CREDIT_COSTS.image });
+        await releaseFreeImageCap(ctx.organizationId, null, targetedCount);
+      }
+      throw err;
+    }
   });
 }

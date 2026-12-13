@@ -7,7 +7,7 @@
 // fails (story returns to storyboard_ready with the error recorded).
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getStoryById, saveStory } from '@/lib/story/service-store';
+import { claimQueuedStory, getStoryById, saveStory } from '@/lib/story/service-store';
 import { createServiceClient } from '@/lib/supabase/service';
 import { ensureBucket, RENDERS_BUCKET } from '@/lib/story/image-store';
 import { workerAuthorized } from '@/lib/story/worker-auth';
@@ -33,25 +33,20 @@ export async function POST(
 
     if (action === 'claim') {
       if (story.renderJob?.state !== 'queued') return fail(409, 'Job is not queued');
-      const saved = await saveStory({
-        ...story,
-        renderJob: {
-          ...story.renderJob,
-          state: 'rendering',
-          startedAt: new Date().toISOString(),
-        },
-      });
+      const saved = await claimQueuedStory(story);
+      if (!saved) return fail(409, 'Job is not queued');
       return NextResponse.json({ success: true, data: saved, error: null });
     }
 
     if (action === 'upload-url') {
+      if (story.renderJob?.state !== 'rendering') return fail(409, 'Job is not rendering');
       await ensureBucket(RENDERS_BUCKET, false);
       const path = `${story.id}.mp4`;
       const supabase = createServiceClient();
       const { data, error } = await supabase.storage
         .from(RENDERS_BUCKET)
         .createSignedUploadUrl(path);
-      if (error || !data) return fail(500, `Could not create upload URL: ${error?.message ?? 'unknown'}`);
+      if (error || !data) return fail(500, 'Could not create upload URL');
       return NextResponse.json({
         success: true,
         data: { signedUrl: data.signedUrl, path: data.path, token: data.token },
@@ -60,8 +55,12 @@ export async function POST(
     }
 
     if (action === 'complete') {
+      if (story.renderJob?.state !== 'rendering') return fail(409, 'Job is not rendering');
       const body = (await request.json().catch(() => ({}))) as { path?: string };
-      const path = body.path || `${story.id}.mp4`;
+      // The rendered file is always this story's own object; a
+      // worker-supplied arbitrary path is refused (audit H1).
+      const path = `${story.id}.mp4`;
+      if (body.path && body.path !== path) return fail(400, 'Invalid rendered file path');
       const saved = await saveStory({
         ...story,
         renderedFile: `storage:${RENDERS_BUCKET}/${path}`,
@@ -77,6 +76,10 @@ export async function POST(
     }
 
     if (action === 'fail') {
+      // A finished job cannot be failed (and refunded) after the fact.
+      if (story.renderJob?.state !== 'queued' && story.renderJob?.state !== 'rendering') {
+        return fail(409, 'Job is not active');
+      }
       const body = (await request.json().catch(() => ({}))) as { error?: string };
       // A charged enqueue that never produced a film gives its render
       // credit back. Best-effort: refundCredits never throws.

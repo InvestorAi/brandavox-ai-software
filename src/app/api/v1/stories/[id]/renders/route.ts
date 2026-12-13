@@ -5,7 +5,7 @@ import { NextRequest } from 'next/server';
 import { apiError, apiOk, corsPreflight, creditsError, planGateError, withPublicApi } from '@/lib/api/public';
 import { getStoryForApi, saveStoryForApi } from '@/lib/story/store';
 import { CREDIT_COSTS } from '@/config/pricing';
-import { chargeCredits, checkCredits, checkRateLimit } from '@/lib/credits/server';
+import { checkRateLimit, refundCredits, reserveCredits } from '@/lib/credits/server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -51,8 +51,11 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
       return apiOk(renderView(story.id, story), 202);
     }
 
-    const creditCheck = await checkCredits(ctx.organizationId, { renders: CREDIT_COSTS.render });
-    if (creditCheck && !creditCheck.sufficient) return creditsError('render');
+    if (story.scenes.length > 60) return apiError(400, 'validation_error', 'This story has too many scenes to render.');
+    const reservation = await reserveCredits(ctx.organizationId, { renders: CREDIT_COSTS.render });
+    if (reservation && !reservation.sufficient) return creditsError('render');
+    const balance = reservation?.balance ?? null;
+    try {
 
     const { watermarkRequiredForOrg } = await import('@/lib/story/watermark');
     const watermark = await watermarkRequiredForOrg(ctx.organizationId);
@@ -61,7 +64,10 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
       ...story,
       renderJob: { state: 'queued', requestedAt: new Date().toISOString(), charged: true, watermark },
     });
-    const balance = await chargeCredits(ctx.organizationId, { renders: CREDIT_COSTS.render });
     return apiOk(renderView(saved.id, saved), 202, balance ? { credits: balance } : undefined);
+    } catch (err) {
+      await refundCredits(ctx.organizationId, { renders: CREDIT_COSTS.render });
+      throw err;
+    }
   });
 }

@@ -11,9 +11,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { AUTH_UNAVAILABLE_MESSAGE, isSupabaseConfigured } from '@/lib/supabase/config';
 import { z } from 'zod';
+import { clientIp, ipRateLimit } from '@/lib/security/rate-limit';
 
 const forgotSchema = z.object({
-  email: z.string().email('Invalid email address'),
+  email: z.string().email('Invalid email address').max(254),
 });
 
 const NEUTRAL_MESSAGE =
@@ -39,7 +40,28 @@ export async function POST(request: NextRequest) {
     }
 
     const { email } = result.data;
-    const origin = new URL(request.url).origin;
+    // Throttle reset-email abuse without changing the neutral
+    // response: over the limit we simply do not send.
+    const rate = ipRateLimit(`forgot-ip:${clientIp(request)}`, 5, 60 * 60_000);
+    const byEmail = ipRateLimit(`forgot-acct:${email.toLowerCase()}`, 3, 60 * 60_000);
+    if (!rate.allowed || !byEmail.allowed) {
+      return NextResponse.json({
+        success: true,
+        data: { message: NEUTRAL_MESSAGE },
+        error: null,
+      });
+    }
+    // Reset links only ever point at Zreela's own hosts, never at a
+    // caller-supplied origin (audit M8).
+    const requestOrigin = new URL(request.url).origin;
+    const allowedOrigins = [
+      'https://zreela.brandavox.com',
+      'https://zreela.vercel.app',
+      'http://localhost:3000',
+    ];
+    const origin = allowedOrigins.includes(requestOrigin)
+      ? requestOrigin
+      : 'https://zreela.brandavox.com';
     const supabase = await createClient();
 
     const { error } = await supabase.auth.resetPasswordForEmail(email, {

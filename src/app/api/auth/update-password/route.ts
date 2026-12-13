@@ -12,11 +12,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { AUTH_UNAVAILABLE_MESSAGE, isSupabaseConfigured } from '@/lib/supabase/config';
 import { z } from 'zod';
+import { clientIp, ipRateLimit } from '@/lib/security/rate-limit';
 
 const updatePasswordSchema = z.object({
+  currentPassword: z.string().max(128).optional(),
   password: z
     .string()
     .min(8, 'Password must be at least 8 characters')
+    .max(128, 'Password is too long')
     .regex(/[A-Za-z]/, 'Password must contain a letter')
     .regex(/[0-9]/, 'Password must contain a number'),
 });
@@ -54,6 +57,40 @@ export async function POST(request: NextRequest) {
         },
         { status: 401 }
       );
+    }
+
+    const rate = ipRateLimit(`update-password-ip:${clientIp(request)}`, 10, 60 * 60_000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { success: false, data: null, error: 'Too many attempts. Wait a while and try again.' },
+        { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } }
+      );
+    }
+
+    // A fresh recovery session (just exchanged from the emailed
+    // link) may set a new password directly. An older session must
+    // prove the current password first, so a stolen stale session
+    // cannot lock the owner out (audit M8).
+    const lastSignIn = user.last_sign_in_at ? new Date(user.last_sign_in_at).getTime() : 0;
+    const freshSession = Date.now() - lastSignIn < 30 * 60_000;
+    if (!freshSession) {
+      const current = result.data.currentPassword;
+      if (!current || !user.email) {
+        return NextResponse.json(
+          { success: false, data: null, error: 'Enter your current password to confirm this change, or request a fresh reset link.' },
+          { status: 401 }
+        );
+      }
+      const { error: verifyError } = await supabase.auth.signInWithPassword({
+        email: user.email,
+        password: current,
+      });
+      if (verifyError) {
+        return NextResponse.json(
+          { success: false, data: null, error: 'That current password is not correct.' },
+          { status: 401 }
+        );
+      }
     }
 
     const { password } = result.data;

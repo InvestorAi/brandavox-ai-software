@@ -5,7 +5,7 @@ import { NextRequest } from 'next/server';
 import { apiError, apiOk, corsPreflight, creditsError, planGateError, withPublicApi } from '@/lib/api/public';
 import { resolveAIProvider, MockAIProvider } from '@/lib/ai/provider';
 import { CREDIT_COSTS } from '@/config/pricing';
-import { chargeCredits, checkCredits, checkRateLimit } from '@/lib/credits/server';
+import { checkRateLimit, refundCredits, reserveCredits } from '@/lib/credits/server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -46,13 +46,13 @@ export async function POST(request: NextRequest) {
       return apiError(400, 'validation_error', `language must be one of: ${Object.keys(LANGUAGES).join(', ')}.`);
     }
 
-    const creditCheck = await checkCredits(ctx.organizationId, { text: CREDIT_COSTS.translation });
-    if (creditCheck && !creditCheck.sufficient) return creditsError('text');
-
     const provider = await resolveAIProvider();
     if (provider instanceof MockAIProvider) {
       return apiError(503, 'generation_unavailable', 'Translation is not available right now. Nothing was charged.');
     }
+    const reservation = await reserveCredits(ctx.organizationId, { text: CREDIT_COSTS.translation });
+    if (reservation && !reservation.sufficient) return creditsError('text');
+    const balance = reservation?.balance ?? null;
 
     const systemPrompt =
       'You are a professional translator for video scripts and marketing copy. ' +
@@ -76,10 +76,10 @@ export async function POST(request: NextRequest) {
       }
     }
     if (!translation) {
+      await refundCredits(ctx.organizationId, { text: CREDIT_COSTS.translation });
       return apiError(502, 'generation_failed', 'Translation could not be completed just now. Nothing was charged — please try again.');
     }
 
-    const balance = await chargeCredits(ctx.organizationId, { text: CREDIT_COSTS.translation });
     return apiOk({ translation, language: languageKey, slang }, 200, balance ? { credits: balance } : undefined);
   });
 }

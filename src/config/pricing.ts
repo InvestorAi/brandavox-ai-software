@@ -176,6 +176,8 @@ export const CREDIT_COSTS = {
   image: 1,
   /** One finished-video render/export. */
   render: 1,
+  /** One voiceover synthesis (up to 1,200 characters), text pool. */
+  voice: 300,
 } as const;
 
 export const formatNgn = (n: number): string =>

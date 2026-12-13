@@ -43,11 +43,11 @@ export function isApiScope(value: unknown): value is ApiScope {
   return typeof value === 'string' && (API_SCOPES as readonly string[]).includes(value);
 }
 
-/** Keep only known scopes, de-duplicated. Empty input means "all scopes". */
+/** Keep only known scopes, de-duplicated. Empty/invalid means NO scopes
+ * (audit 2026-12-13, M6: defaulting to all scopes silently widened keys). */
 export function normaliseScopes(input: unknown): ApiScope[] {
-  if (!Array.isArray(input) || input.length === 0) return [...API_SCOPES];
-  const scopes = [...new Set(input.filter(isApiScope))];
-  return scopes.length > 0 ? scopes : [...API_SCOPES];
+  if (!Array.isArray(input)) return [];
+  return [...new Set(input.filter(isApiScope))];
 }
 
 export function hasScope(granted: unknown, required: ApiScope): boolean {

@@ -12,30 +12,31 @@ import { NextRequest, NextResponse } from 'next/server';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import { requireStoryAccess } from '@/lib/story/access';
 import { findVoice, VOICE_AGE_STYLES, type VoiceAgeStyle } from '@/lib/voice/catalog';
+import { CREDIT_COSTS } from '@/config/pricing';
+import { checkRateLimit, getOrgPlan, refundCredits, reserveCredits } from '@/lib/credits/server';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
 
 const MAX_CHARS = 1200;
-const RATE_WINDOW_MS = 60_000;
-const RATE_MAX = 20;
-const hits = new Map<string, number[]>();
-
-function rateLimited(orgId: string): boolean {
-  const now = Date.now();
-  const list = (hits.get(orgId) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
-  list.push(now);
-  hits.set(orgId, list);
-  return list.length > RATE_MAX;
-}
 
 export async function POST(request: NextRequest) {
   const access = await requireStoryAccess();
   if (!access.ok) return access.response;
-  if (rateLimited(access.organizationId)) {
+  // Shared database-backed limiter (the old in-memory map reset per
+  // serverless instance) + plan gate + credit metering (audit M3).
+  const rate = await checkRateLimit(access.organizationId, 'voice');
+  if (!rate.allowed) {
     return NextResponse.json(
       { success: false, data: null, error: 'Too many voice generations in a short time. Wait a minute and try again.' },
-      { status: 429 }
+      { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } }
+    );
+  }
+  const plan = await getOrgPlan(access.organizationId);
+  if (!plan.features.voiceStudio) {
+    return NextResponse.json(
+      { success: false, data: null, error: 'Voiceover generation is not included in your plan. Upgrade your plan to use it — see /pricing.' },
+      { status: 403 }
     );
   }
 
@@ -65,6 +66,14 @@ export async function POST(request: NextRequest) {
   const style = VOICE_AGE_STYLES[age];
   const userRate = typeof body.rate === 'number' && body.rate >= 0.5 && body.rate <= 1.75 ? body.rate : 1;
 
+  const reservation = await reserveCredits(access.organizationId, { text: CREDIT_COSTS.voice });
+  if (reservation && !reservation.sufficient) {
+    return NextResponse.json(
+      { success: false, data: null, error: "Your plan's text credits for this period are used up." },
+      { status: 402 }
+    );
+  }
+
   try {
     const tts = new MsEdgeTTS();
     await tts.setMetadata(voice.id, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
@@ -87,10 +96,10 @@ export async function POST(request: NextRequest) {
         'Content-Type': 'audio/mpeg',
         'Content-Disposition': `attachment; filename="zreela-voice-${voice.name.toLowerCase()}.mp3"`,
         'Cache-Control': 'private, no-store',
-        'X-Zreela-Voice': voice.id,
       },
     });
   } catch (err) {
+    await refundCredits(access.organizationId, { text: CREDIT_COSTS.voice });
     console.error('Voice synthesis failed:', err);
     return NextResponse.json(
       { success: false, data: null, error: 'The voice service could not generate that just now. Try again in a moment.' },

@@ -13,10 +13,10 @@
 
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/service';
 import { isSupabaseConfigured } from '@/lib/supabase/config';
 import { requireStoryAccess } from '@/lib/story/access';
-import { getOrgPlan } from '@/lib/credits/server';
+import { getOrgPlan, isMissingRpc } from '@/lib/credits/server';
 import { hashApiKey } from '@/lib/api/public';
 import {
   KEY_PREFIX,
@@ -48,7 +48,7 @@ export async function GET() {
         });
       return NextResponse.json({ success: true, data: keys, error: null });
     }
-    const supabase = await createClient();
+    const supabase = createServiceClient();
     const { data: keys, error } = await supabase
       .from('api_keys')
       .select('id, name, key_prefix, last_used_at, scopes, created_at')
@@ -71,6 +71,9 @@ export async function POST(request: NextRequest) {
     if (!name) return fail(400, 'Give the key a name so you can recognise it later.');
     if (name.length > 80) return fail(400, 'Keep the key name under 80 characters.');
     const scopes = normaliseScopes(body?.scopes);
+    if (scopes.length === 0) {
+      return fail(400, 'Pick at least one scope for this key.');
+    }
 
     const rawKey = `${KEY_PREFIX}${crypto.randomBytes(24).toString('hex')}`;
     const hashedKey = hashApiKey(rawKey);
@@ -101,31 +104,57 @@ export async function POST(request: NextRequest) {
 
     const plan = await getOrgPlan(access.organizationId);
     const limits = apiLimitsForPlan(plan.id);
-    const supabase = await createClient();
-    const { count, error: countError } = await supabase
-      .from('api_keys')
-      .select('id', { count: 'exact', head: true })
-      .eq('organization_id', access.organizationId);
-    if (countError) throw countError;
-    if ((count ?? 0) >= limits.maxKeys) {
-      return fail(
-        403,
-        `Your ${plan.name} plan allows ${limits.maxKeys} active API keys. Revoke one you no longer use, or upgrade your plan for more.`
-      );
+    const supabase = createServiceClient();
+    // Atomic cap enforcement under an organisation-row lock
+    // (post-migration); count-then-insert only as legacy fallback.
+    // api_keys is server-only at the database since the lock-down,
+    // so all access here is service-role, scoped to the caller's
+    // organisation resolved from their session.
+    const { data: rpcRows, error: rpcError } = await supabase.rpc('zreela_create_api_key', {
+      p_org: access.organizationId,
+      p_name: name,
+      p_hashed_key: hashedKey,
+      p_key_prefix: keyPrefix,
+      p_scopes: scopes,
+      p_max_keys: limits.maxKeys,
+    });
+    let key: Record<string, unknown> | null = null;
+    if (!rpcError) {
+      key = (Array.isArray(rpcRows) ? rpcRows[0] : rpcRows) ?? null;
+      if (!key) {
+        return fail(
+          403,
+          `Your ${plan.name} plan allows ${limits.maxKeys} active API keys. Revoke one you no longer use, or upgrade your plan for more.`
+        );
+      }
+    } else if (isMissingRpc(rpcError)) {
+      const { count, error: countError } = await supabase
+        .from('api_keys')
+        .select('id', { count: 'exact', head: true })
+        .eq('organization_id', access.organizationId);
+      if (countError) throw countError;
+      if ((count ?? 0) >= limits.maxKeys) {
+        return fail(
+          403,
+          `Your ${plan.name} plan allows ${limits.maxKeys} active API keys. Revoke one you no longer use, or upgrade your plan for more.`
+        );
+      }
+      const { data: inserted, error: insertError } = await supabase
+        .from('api_keys')
+        .insert({
+          organization_id: access.organizationId,
+          name,
+          hashed_key: hashedKey,
+          key_prefix: keyPrefix,
+          scopes,
+        })
+        .select('id, name, key_prefix, last_used_at, scopes, created_at')
+        .single();
+      if (insertError) throw insertError;
+      key = inserted;
+    } else {
+      throw rpcError;
     }
-
-    const { data: key, error: insertError } = await supabase
-      .from('api_keys')
-      .insert({
-        organization_id: access.organizationId,
-        name,
-        hashed_key: hashedKey,
-        key_prefix: keyPrefix,
-        scopes,
-      })
-      .select('id, name, key_prefix, last_used_at, scopes, created_at')
-      .single();
-    if (insertError) throw insertError;
 
     // The raw key is returned exactly once, here. Only its hash is stored.
     return NextResponse.json({
@@ -157,7 +186,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ success: true, data: { id }, error: null });
     }
 
-    const supabase = await createClient();
+    const supabase = createServiceClient();
     const { data: deleted, error } = await supabase
       .from('api_keys')
       .delete()

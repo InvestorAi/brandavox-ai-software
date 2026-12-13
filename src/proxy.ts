@@ -5,6 +5,7 @@ import {
   isProduction,
   isSupabaseConfigured,
 } from '@/lib/supabase/config';
+import { hardenCookieOptions } from '@/lib/supabase/cookie-options';
 
 // Public pages stay public in every configuration.
 const PUBLIC_PAGES = [
@@ -86,7 +87,7 @@ export async function updateSession(request: NextRequest) {
             request,
           });
           cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
+            supabaseResponse.cookies.set(name, value, hardenCookieOptions(options))
           );
         },
       },

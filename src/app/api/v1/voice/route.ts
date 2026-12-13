@@ -1,11 +1,13 @@
 // Zreela public API v1 — voiceover synthesis (MP3).
-// Same voices and limits as the dashboard Voice studio. Voiceover is
-// included in every plan and carries no credit cost today; it is
-// rate limited per workspace like the studio route.
+// Same voices and limits as the dashboard Voice studio, metered
+// against text credits and rate limited per workspace.
 import { NextRequest, NextResponse } from 'next/server';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import { apiError, corsPreflight, planGateError, withPublicApi } from '@/lib/api/public';
 import { findVoice, VOICE_AGE_STYLES, type VoiceAgeStyle } from '@/lib/voice/catalog';
+import { CREDIT_COSTS } from '@/config/pricing';
+import { checkRateLimit, refundCredits, reserveCredits } from '@/lib/credits/server';
+import { creditsError } from '@/lib/api/public';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,24 +15,14 @@ export const maxDuration = 60;
 export async function OPTIONS() { return corsPreflight(); }
 
 const MAX_CHARS = 1200;
-const RATE_WINDOW_MS = 60_000;
-const RATE_MAX = 20;
-const hits = new Map<string, number[]>();
-
-function rateLimited(orgId: string): boolean {
-  const now = Date.now();
-  const list = (hits.get(orgId) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
-  list.push(now);
-  hits.set(orgId, list);
-  return list.length > RATE_MAX;
-}
 
 export async function POST(request: NextRequest) {
   return withPublicApi(request, { scope: 'voice:generate', route: 'POST /v1/voice' }, async (ctx) => {
     if (!ctx.plan.features.voiceStudio) return planGateError(ctx, 'Voiceover generation');
-    if (rateLimited(ctx.organizationId)) {
+    const rate = await checkRateLimit(ctx.organizationId, 'voice');
+    if (!rate.allowed) {
       return apiError(429, 'rate_limited', 'Too many voice generations in a short time. Wait a minute and try again.', {
-        'Retry-After': '60',
+        'Retry-After': String(rate.retryAfterSeconds),
       });
     }
     const body = await request.json().catch(() => null);
@@ -45,6 +37,9 @@ export async function POST(request: NextRequest) {
       body?.age === 'child' || body?.age === 'young' || body?.age === 'elder' ? body.age : 'adult';
     const style = VOICE_AGE_STYLES[age];
     const userRate = typeof body?.rate === 'number' && body.rate >= 0.5 && body.rate <= 1.75 ? body.rate : 1;
+
+    const reservation = await reserveCredits(ctx.organizationId, { text: CREDIT_COSTS.voice });
+    if (reservation && !reservation.sufficient) return creditsError('text');
 
     try {
       const tts = new MsEdgeTTS();
@@ -71,6 +66,7 @@ export async function POST(request: NextRequest) {
         },
       });
     } catch (err) {
+      await refundCredits(ctx.organizationId, { text: CREDIT_COSTS.voice });
       console.error('Public API voice synthesis failed:', err);
       return apiError(502, 'generation_failed', 'The voice service could not generate that just now. Nothing was charged — try again in a moment.');
     }

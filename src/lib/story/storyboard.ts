@@ -17,6 +17,8 @@
 
 import type { AspectRatio, SceneImageSource } from './types';
 import { STORY_IMAGES_BUCKET, storeImage } from './image-store';
+import { fetchBytesBounded, isPublicHttpsUrl } from '@/lib/security/fetch-guard';
+import crypto from 'crypto';
 
 const LIBRARY: Record<string, string[]> = {
   village: ['1541101767792-f9b2b1c4f127', '1516026672322-bc52d61a55d5'],
@@ -100,25 +102,23 @@ const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 async function fetchImageBytes(
   url: string,
   timeoutMs: number,
-  extraHeaders?: Record<string, string>
+  extraHeaders?: Record<string, string>,
+  followRedirects = false
 ): Promise<{ bytes: Buffer; contentType: string } | null> {
-  try {
-    const res = await fetch(url, {
-      signal: AbortSignal.timeout(timeoutMs),
-      headers: {
-        'User-Agent': 'Zreela-Storyboard/1.0 (story image production)',
-        ...extraHeaders,
-      },
-    });
-    if (!res.ok) return null;
-    const contentType = res.headers.get('content-type') || '';
-    if (!contentType.startsWith('image/')) return null;
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.byteLength === 0 || buf.byteLength > MAX_IMAGE_BYTES) return null;
-    return { bytes: buf, contentType };
-  } catch {
-    return null;
-  }
+  // Streaming size cap + no redirects (audit M4): a stock/library
+  // URL must serve the image itself, within the byte bound.
+  const result = await fetchBytesBounded(url, {
+    timeoutMs,
+    maxBytes: MAX_IMAGE_BYTES,
+    headers: {
+      'User-Agent': 'Zreela-Storyboard/1.0 (story image production)',
+      ...extraHeaders,
+    },
+    requireImageContentType: true,
+    followRedirects,
+  });
+  if (!result || result.status < 200 || result.status >= 300) return null;
+  return { bytes: result.bytes, contentType: result.contentType };
 }
 
 // Burst pacing for the generation tier: generation attempts across
@@ -181,26 +181,22 @@ async function fetchGenImage(
   url: string,
   token: string
 ): Promise<GenResult | { status: number; body: string }> {
-  try {
-    const res = await fetch(url, {
-      signal: AbortSignal.timeout(GENERATION_TIMEOUT_MS),
-      headers: {
-        'User-Agent': 'Zreela-Storyboard/1.0 (story image production)',
-        Authorization: `Bearer ${token}`,
-      },
-    });
-    const contentType = res.headers.get('content-type') || '';
-    if (!res.ok || !contentType.startsWith('image/')) {
-      return { status: res.status, body: (await res.text().catch(() => '')).slice(0, 500) };
-    }
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.byteLength === 0 || buf.byteLength > MAX_IMAGE_BYTES) {
-      return { status: 502, body: 'empty or oversized image' };
-    }
-    return { bytes: buf, contentType, model: '' };
-  } catch (err) {
-    return { status: 0, body: err instanceof Error ? err.message : 'network error' };
+  const result = await fetchBytesBounded(url, {
+    timeoutMs: GENERATION_TIMEOUT_MS,
+    maxBytes: MAX_IMAGE_BYTES,
+    headers: {
+      'User-Agent': 'Zreela-Storyboard/1.0 (story image production)',
+      Authorization: `Bearer ${token}`,
+    },
+    // URL is constructed here against the fixed generation host.
+    followRedirects: true,
+    requireImageContentType: true,
+  });
+  if (!result) return { status: 502, body: 'empty or oversized image' };
+  if (result.status < 200 || result.status >= 300) {
+    return { status: result.status, body: result.bytes.toString('utf8').slice(0, 500) };
   }
+  return { bytes: result.bytes, contentType: result.contentType, model: '' };
 }
 
 /**
@@ -261,7 +257,7 @@ async function generateWithPollinations(
       if (result.status === 401) {
         throw new PollinationsAccountError(
           'auth',
-          'The saved Pollinations key was rejected. Check the key in Super Admin → AI Provider.'
+          'Image generation is paused right now. Nothing was charged — please try again later.'
         );
       }
       if (
@@ -273,14 +269,12 @@ async function generateWithPollinations(
       ) {
         throw new PollinationsAccountError(
           'balance',
-          'The Pollinations account has no pollen balance, so keyed generation was refused. ' +
-            'Claim the free quest pollen in the Pollinations dashboard (Quests) or top up — ' +
-            'nothing was charged here.'
+          'Image generation is paused right now. Nothing was charged — please try again later.'
         );
       }
       // Transient (429/5xx/network): retry down the ladder.
     }
-    console.error(`Pollinations gen API failed after retries (last status ${lastStatus})`);
+    console.error(`Image generation failed after retries (last status ${lastStatus})`);
     return null;
   }
 
@@ -296,7 +290,7 @@ async function generateWithPollinations(
       `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}` +
       `?width=${width}&height=${height}&nologo=true` +
       `&model=flux&seed=${(seed + attempt * 7919) % 100000}`;
-    const result = await fetchImageBytes(url, GENERATION_TIMEOUT_MS);
+    const result = await fetchImageBytes(url, GENERATION_TIMEOUT_MS, undefined, true);
     if (result) return { ...result, model: 'flux (anonymous tier)' };
   }
   return null;
@@ -342,7 +336,7 @@ async function searchOpenverse(query: string): Promise<string | null> {
     if (!res.ok) return null;
     const json: any = await res.json();
     for (const r of json?.results ?? []) {
-      if (typeof r?.url === 'string' && r.url.startsWith('https://')) return r.url;
+      if (typeof r?.url === 'string' && isPublicHttpsUrl(r.url)) return r.url;
     }
     return null;
   } catch {
@@ -368,7 +362,8 @@ async function searchWikimedia(query: string): Promise<string | null> {
     for (const p of pages) {
       const info = p?.imageinfo?.[0];
       if (info && typeof info.url === 'string' && /^image\/(jpeg|png|webp)/.test(info.mime || '')) {
-        return info.thumburl || info.url;
+        const candidate = info.thumburl || info.url;
+        if (isPublicHttpsUrl(candidate)) return candidate;
       }
     }
     return null;
@@ -446,7 +441,7 @@ export async function generateSceneImage(args: {
 }): Promise<GeneratedSceneImage> {
   const { imagePrompt, visual, aspect, storyId, sceneNumber } = args;
   const seed = hashCode(`${storyId}:${sceneNumber}:${imagePrompt}`);
-  const objectPath = `${storyId}/scene-${sceneNumber}-${seed}.jpg`;
+  const objectPath = `${storyId}/scene-${sceneNumber}-${crypto.randomBytes(12).toString('hex')}.jpg`;
 
   const produced = await produceImageBytes({ imagePrompt, visual, aspect, seed });
   if (produced) {
@@ -512,7 +507,7 @@ export async function generateStudioImage(args: {
     bytes = await applyWatermarkToImage(gen.bytes);
     contentType = 'image/jpeg';
   }
-  const objectPath = `studio/${args.organizationId}/${Date.now()}-${seed}.jpg`;
+  const objectPath = `studio/${args.organizationId}/${crypto.randomBytes(16).toString('hex')}.jpg`;
   const url = await storeImage(STORY_IMAGES_BUCKET, objectPath, bytes, contentType);
   return { url, source: 'ai', model: gen.model, watermarked: Boolean(args.watermark) };
 }

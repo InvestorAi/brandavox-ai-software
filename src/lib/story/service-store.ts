@@ -80,3 +80,37 @@ export async function saveStory(story: StoryProject): Promise<StoryProject> {
   if (error) throw new Error(`saveStory failed: ${error.message}`);
   return rowToProject(data as StoryProjectRow);
 }
+
+/**
+ * Atomically claim a queued job: the update only lands while the
+ * stored state is still 'queued', so two workers cannot both claim
+ * the same render. Returns the claimed story or null.
+ */
+export async function claimQueuedStory(story: StoryProject): Promise<StoryProject | null> {
+  const supabase = createServiceClient();
+  const stamped: StoryProject = {
+    ...story,
+    renderJob: {
+      ...(story.renderJob ?? { state: 'queued' as const, requestedAt: new Date().toISOString() }),
+      state: 'rendering',
+      startedAt: new Date().toISOString(),
+    },
+    updated_at: new Date().toISOString(),
+  };
+  const { data, error } = await supabase
+    .from(TABLE)
+    .update({
+      title: stamped.title,
+      status: stamped.status,
+      platform: stamped.platform,
+      aspect_ratio: stamped.aspectRatio,
+      data: stamped,
+      updated_at: stamped.updated_at,
+    })
+    .eq('id', stamped.id)
+    .eq('data->renderJob->>state', 'queued')
+    .select('*');
+  if (error) throw new Error(`claimQueuedStory failed: ${error.message}`);
+  if (!data || data.length === 0) return null;
+  return rowToProject(data[0] as StoryProjectRow);
+}

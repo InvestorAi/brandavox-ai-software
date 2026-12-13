@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { apiError, corsPreflight, withPublicApi } from '@/lib/api/public';
 import { getStoryForApi } from '@/lib/story/store';
 import { buildRenderPlan, buildSrt, renderedPath } from '@/lib/story/render';
+import { allowedRenderedRef } from '@/lib/story/validate';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,11 +23,9 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     const safeTitle = story.title.replace(/[^a-z0-9-_]+/gi, '-').toLowerCase();
 
     if (kind === 'video') {
-      if (story.renderedFile?.startsWith('storage:')) {
-        const ref = story.renderedFile.slice('storage:'.length);
-        const slash = ref.indexOf('/');
-        const bucket = ref.slice(0, slash);
-        const path = ref.slice(slash + 1);
+      const renderedRef = allowedRenderedRef(story.id, story.renderedFile);
+      if (renderedRef) {
+        const { bucket, path } = renderedRef;
         const { createServiceClient } = await import('@/lib/supabase/service');
         const { data, error } = await createServiceClient()
           .storage.from(bucket)

@@ -3,6 +3,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { createServiceClient } from '@/lib/supabase/service';
 import { readMockDb, writeMockDb, MockWebhook } from '@/lib/utils/mockDb';
 import { requirePlatformAdminAccess } from '@/lib/platform/admin-gate';
 
@@ -37,7 +38,7 @@ export async function GET() {
       );
     }
 
-    const { data: userData, error: userError } = await supabase
+    const { data: userData, error: userError } = await createServiceClient()
       .from('users')
       .select('organization_id')
       .eq('id', user.id)
@@ -54,14 +55,14 @@ export async function GET() {
     // we return mock webhooks if the table queries fail or default to mock,
     // to guarantee smooth execution under all environments.
     try {
-      const { data: webhooks, error: webhooksError } = await supabase
+      const { data: webhooks, error: webhooksError } = await createServiceClient()
         .from('webhooks')
         .select('*')
         .eq('organization_id', userData.organization_id);
 
       if (webhooksError) throw webhooksError;
 
-      const { data: logs, error: logsError } = await supabase
+      const { data: logs, error: logsError } = await createServiceClient()
         .from('webhook_logs')
         .select('*')
         .eq('organization_id', userData.organization_id)
@@ -92,7 +93,7 @@ export async function GET() {
   } catch (err: any) {
     console.error('Error fetching webhooks:', err.message);
     return NextResponse.json(
-      { success: false, data: null, error: err.message || 'Server error' },
+      { success: false, data: null, error: 'Server error' },
       { status: 500 }
     );
   }
@@ -105,14 +106,24 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { url, events } = body;
 
-    if (!url || !url.trim().startsWith('http')) {
+    let parsedUrl: URL | null = null;
+    try { parsedUrl = new URL(typeof url === 'string' ? url.trim() : ''); } catch { parsedUrl = null; }
+    if (
+      !parsedUrl ||
+      parsedUrl.protocol !== 'https:' ||
+      parsedUrl.username ||
+      parsedUrl.password ||
+      !parsedUrl.hostname.includes('.') ||
+      parsedUrl.hostname === 'localhost' ||
+      /^(\d{1,3}\.){3}\d{1,3}$/.test(parsedUrl.hostname)
+    ) {
       return NextResponse.json(
-        { success: false, data: null, error: 'A valid absolute target URL is required' },
+        { success: false, data: null, error: 'A valid public https target URL is required' },
         { status: 400 }
       );
     }
 
-    if (!events || !Array.isArray(events) || events.length === 0) {
+    if (!events || !Array.isArray(events) || events.length === 0 || events.length > 20 || events.some((e: unknown) => typeof e !== 'string' || e.length > 80)) {
       return NextResponse.json(
         { success: false, data: null, error: 'Select at least one trigger event' },
         { status: 400 }
@@ -150,7 +161,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { data: userData, error: userError } = await supabase
+    const { data: userData, error: userError } = await createServiceClient()
       .from('users')
       .select('organization_id')
       .eq('id', user.id)
@@ -164,7 +175,7 @@ export async function POST(request: NextRequest) {
     }
 
     try {
-      const { data: webhook, error: insertError } = await supabase
+      const { data: webhook, error: insertError } = await createServiceClient()
         .from('webhooks')
         .insert({
           organization_id: userData.organization_id,
@@ -206,7 +217,7 @@ export async function POST(request: NextRequest) {
   } catch (err: any) {
     console.error('Error creating webhook:', err.message);
     return NextResponse.json(
-      { success: false, data: null, error: err.message || 'Server error' },
+      { success: false, data: null, error: 'Server error' },
       { status: 500 }
     );
   }

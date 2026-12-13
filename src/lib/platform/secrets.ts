@@ -20,6 +20,11 @@ type EncryptedValue = { iv: string; tag: string; data: string; updatedAt: string
 type AiKeys = Record<string, EncryptedValue>;
 
 function masterKey(): Buffer {
+  // Owner action (audit 2026-12-13): confirm a dedicated
+  // ZREELA_SECRETS_KEY is set in Vercel. The service-role fallback
+  // keeps existing encrypted keys readable; removing it without
+  // re-saving provider keys would orphan them, so it stays until
+  // the owner confirms the dedicated key and re-saves.
   const secret = process.env.ZREELA_SECRETS_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
   if (!secret) throw new Error('No secrets master key configured (ZREELA_SECRETS_KEY).');
   return crypto.createHash('sha256').update(secret).digest();
@@ -92,6 +97,14 @@ async function readAiKeys(): Promise<AiKeys> {
 async function writeAiKeys(keys: AiKeys): Promise<void> {
   const supabase = createServiceClient();
   const orgId = await platformOrgId();
+  // Atomic single-key merge (post-migration) so a concurrent ledger
+  // write sharing this document cannot clobber the encrypted keys.
+  const { error: rpcError } = await supabase.rpc('zreela_platform_flags_set', {
+    p_org: orgId,
+    p_key: FLAGS_KEY,
+    p_value: keys,
+  });
+  if (!rpcError) return;
   const { data } = await supabase
     .from('feature_flags')
     .select('flags')
@@ -101,7 +114,7 @@ async function writeAiKeys(keys: AiKeys): Promise<void> {
   const { error } = await supabase
     .from('feature_flags')
     .upsert({ organization_id: orgId, flags }, { onConflict: 'organization_id' });
-  if (error) throw new Error(`storing the key failed: ${error.message}`);
+  if (error) throw new Error('storing the key failed');
 }
 
 // Short in-process cache so generation calls don't hit the DB every time.

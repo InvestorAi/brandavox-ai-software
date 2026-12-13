@@ -14,11 +14,11 @@ import { generateStudioImage, PollinationsAccountError } from '@/lib/story/story
 import type { AspectRatio } from '@/lib/story/types';
 import { CREDIT_COSTS } from '@/config/pricing';
 import {
-  chargeCredits,
-  checkCredits,
-  checkFreeImageCap,
   checkRateLimit,
-  recordFreeImageGeneration,
+  refundCredits,
+  releaseFreeImageCap,
+  reserveCredits,
+  reserveFreeImageCap,
 } from '@/lib/credits/server';
 
 export const runtime = 'nodejs';
@@ -56,25 +56,30 @@ export async function POST(request: NextRequest) {
     }
     const aspect: AspectRatio = ASPECTS.includes(body?.aspect) ? body.aspect : '16:9';
 
-    const creditCheck = await checkCredits(access.organizationId, {
+    // Reserve the credit and a free-cap slot before generation;
+    // both are given back on any failure (audit H2).
+    const reservation = await reserveCredits(access.organizationId, {
       images: CREDIT_COSTS.image,
     });
-    if (creditCheck && !creditCheck.sufficient) {
+    if (reservation && !reservation.sufficient) {
       return NextResponse.json(
         { success: false, data: null, error: "Your plan's image credits for this period are used up." },
         { status: 402 }
       );
     }
-
-    // Free-plan guardrail: global daily cap protecting the shared
-    // provider balance. Refused before any provider work, never charged.
-    const capCheck = await checkFreeImageCap(access.organizationId, access.email);
-    if (!capCheck.allowed) {
+    const balance = reservation?.balance ?? null;
+    const capReservation = await reserveFreeImageCap(access.organizationId, access.email);
+    if (!capReservation.allowed) {
+      await refundCredits(access.organizationId, { images: CREDIT_COSTS.image });
       return NextResponse.json(
-        { success: false, data: null, error: capCheck.message },
+        { success: false, data: null, error: capReservation.message },
         { status: 429 }
       );
     }
+    const giveBack = async () => {
+      await refundCredits(access.organizationId, { images: CREDIT_COSTS.image });
+      await releaseFreeImageCap(access.organizationId, access.email);
+    };
 
     const { watermarkRequiredForOrg } = await import('@/lib/story/watermark');
     const watermark = await watermarkRequiredForOrg(access.organizationId);
@@ -88,15 +93,20 @@ export async function POST(request: NextRequest) {
         watermark,
       });
     } catch (err) {
+      await giveBack();
       if (err instanceof PollinationsAccountError) {
+        // Neutral wording: provider/balance detail is Super-Admin
+        // information and stays in the server log (audit H3).
+        console.error('Image generation account refusal:', err.kind);
         return NextResponse.json(
-          { success: false, data: null, error: err.message },
+          { success: false, data: null, error: 'Image generation is paused right now. Nothing was charged — please try again later.' },
           { status: 502 }
         );
       }
       throw err;
     }
     if (!image) {
+      await giveBack();
       return NextResponse.json(
         {
           success: false,
@@ -107,16 +117,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    await recordFreeImageGeneration(access.organizationId, access.email);
-    const balance = await chargeCredits(access.organizationId, {
-      images: CREDIT_COSTS.image,
-    });
     return NextResponse.json({
       success: true,
       data: {
         url: image.url,
-        source: image.source,
-        model: image.model ?? null,
+        source: 'ai',
         watermarked: image.watermarked ?? false,
         prompt,
         aspect,

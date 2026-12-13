@@ -13,18 +13,20 @@ import { createClient } from '@/lib/supabase/server';
 import { createServiceClient } from '@/lib/supabase/service';
 import { AUTH_UNAVAILABLE_MESSAGE, isSupabaseConfigured } from '@/lib/supabase/config';
 import { z } from 'zod';
+import { clientIp, ipRateLimit } from '@/lib/security/rate-limit';
 
 const registerSchema = z.object({
-  email: z.string().email('Invalid email address'),
+  email: z.string().email('Invalid email address').max(254),
   password: z
     .string()
     .min(8, 'Password must be at least 8 characters')
+    .max(128, 'Password is too long')
     .regex(/[A-Za-z]/, 'Password must contain a letter')
     .regex(/[0-9]/, 'Password must contain a number'),
-  fullName: z.string().min(2, 'Full name must be at least 2 characters'),
-  orgName: z.string().min(2, 'Organization name must be at least 2 characters'),
-  orgIndustry: z.string().min(2, 'Industry must be at least 2 characters'),
-  orgSize: z.string().min(1, 'Team size is required'),
+  fullName: z.string().min(2, 'Full name must be at least 2 characters').max(120),
+  orgName: z.string().min(2, 'Organization name must be at least 2 characters').max(120),
+  orgIndustry: z.string().min(2, 'Industry must be at least 2 characters').max(80),
+  orgSize: z.string().min(1, 'Team size is required').max(20),
   // Accepted for client compatibility as the customer's requested
   // ladder id (src/config/pricing.ts). It is NOT written to
   // organizations.plan: paid plans activate only after confirmed
@@ -110,6 +112,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Spam-signup brake (audit M2): a handful of new workspaces per
+    // IP per hour is plenty for real users.
+    const signupRate = ipRateLimit(`register-ip:${clientIp(request)}`, 5, 60 * 60_000);
+    if (!signupRate.allowed) {
+      return NextResponse.json(
+        { success: false, data: null, error: 'Too many sign-ups from this connection. Wait a while and try again.' },
+        { status: 429, headers: { 'Retry-After': String(signupRate.retryAfterSeconds) } }
+      );
+    }
     const { email, password, fullName, orgName } = result.data;
     // Server-decided starting plan — never client-supplied (see schema).
     const plan = 'free';
@@ -151,11 +162,12 @@ export async function POST(request: NextRequest) {
     });
 
     if (authError) {
+      console.error('Sign-up refused by auth backend:', authError.message);
       return NextResponse.json(
         {
           success: false,
           data: null,
-          error: authError.message,
+          error: 'Could not create your account with those details. Check them and try again.',
         },
         { status: 400 }
       );

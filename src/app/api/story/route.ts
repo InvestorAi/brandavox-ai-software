@@ -7,7 +7,8 @@ import type { StoryAgentOutput } from '@/types/ai.types';
 import { listStories, newStoryId, saveStory } from '@/lib/story/store';
 import { requireStoryAccess } from '@/lib/story/access';
 import { CREDIT_COSTS } from '@/config/pricing';
-import { chargeCredits, checkCredits, checkRateLimit } from '@/lib/credits/server';
+import { checkRateLimit, refundCredits, reserveCredits } from '@/lib/credits/server';
+import { stripStoryInternals } from '@/lib/story/validate';
 import type { AspectRatio, StoryPlatform, StoryProject } from '@/lib/story/types';
 
 function tooManyRequests(retryAfterSeconds: number) {
@@ -30,7 +31,7 @@ export async function GET() {
 
   try {
     const stories = await listStories(access.organizationId);
-    return NextResponse.json({ success: true, data: stories, error: null });
+    return NextResponse.json({ success: true, data: stories.map(stripStoryInternals), error: null });
   } catch (err) {
     console.error('Error listing story projects:', err);
     return NextResponse.json(
@@ -59,34 +60,50 @@ export async function POST(request: NextRequest) {
       format?: string;
     };
 
-    if (!idea || !idea.trim()) {
+    if (typeof idea !== 'string' || !idea.trim()) {
       return NextResponse.json(
         { success: false, data: null, error: 'A story idea is required' },
         { status: 400 }
       );
     }
+    if (idea.trim().length > 2000) {
+      return NextResponse.json(
+        { success: false, data: null, error: 'Keep the idea under 2,000 characters' },
+        { status: 400 }
+      );
+    }
+    const nicheText = typeof niche === 'string' ? niche.trim().slice(0, 120) : '';
+    const platformValue: StoryPlatform =
+      platform === 'tiktok' || platform === 'reels' || platform === 'shorts' ? platform : 'youtube';
+    const aspectValue: AspectRatio =
+      aspectRatio === '9:16' || aspectRatio === '1:1' || aspectRatio === '4:5' ? aspectRatio : '16:9';
 
-    const creditCheck = await checkCredits(access.organizationId, {
+    // Reserve before generation; refunded below on any failure.
+    const reservation = await reserveCredits(access.organizationId, {
       text: CREDIT_COSTS.storyScript,
     });
-    if (creditCheck && !creditCheck.sufficient) return creditsUsedUp();
+    if (reservation && !reservation.sufficient) return creditsUsedUp();
+    const balance = reservation?.balance ?? null;
+    try {
 
     const aiResult = await runAgent<StoryAgentOutput>({
       organizationId: access.organizationId,
       agent: 'story',
       userInput: {
         idea: idea.trim(),
-        niche: niche || 'general storytelling',
-        platform: platform || 'youtube',
-        aspectRatio: aspectRatio || '16:9',
+        niche: nicheText || 'general storytelling',
+        platform: platformValue,
+        aspectRatio: aspectValue,
         ...(format === 'dialogue' ? { format: 'dialogue' } : {}),
       },
     });
 
     if (!aiResult.success || !aiResult.data) {
+      await refundCredits(access.organizationId, { text: CREDIT_COSTS.storyScript });
+      // Neutral wording only — provider/model detail stays server-side.
       return NextResponse.json(
-        { success: false, data: null, error: aiResult.error || 'The Story Architect could not write this script' },
-        { status: 500 }
+        { success: false, data: null, error: 'The Story Architect could not write this script just now. Nothing was charged — please try again.' },
+        { status: 502 }
       );
     }
 
@@ -97,9 +114,9 @@ export async function POST(request: NextRequest) {
       organization_id: access.organizationId,
       title: draft.title,
       idea: idea.trim(),
-      niche: niche || 'general',
-      platform: platform || 'youtube',
-      aspectRatio: aspectRatio || '16:9',
+      niche: nicheText || 'general',
+      platform: platformValue,
+      aspectRatio: aspectValue,
       status: 'script_ready',
       hook: draft.hook,
       logline: draft.logline,
@@ -115,15 +132,16 @@ export async function POST(request: NextRequest) {
     };
 
     const saved = await saveStory(project);
-    const balance = await chargeCredits(access.organizationId, {
-      text: CREDIT_COSTS.storyScript,
-    });
     return NextResponse.json({
       success: true,
-      data: saved,
-      meta: { ...(aiResult.meta ?? {}), ...(balance ? { credits: balance } : {}) },
+      data: stripStoryInternals(saved),
+      meta: balance ? { credits: balance } : undefined,
       error: null,
     });
+    } catch (innerErr) {
+      await refundCredits(access.organizationId, { text: CREDIT_COSTS.storyScript });
+      throw innerErr;
+    }
   } catch (err) {
     console.error('Error creating story project:', err);
     return NextResponse.json(
