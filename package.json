@@ -27,7 +27,7 @@
     "tailwind-merge": "^3.6.0",
     "zod": "^3.22.4",
     "zustand": "^4.5.2",
-    "mysql2": "^3.9.7"
+    "mysql2": "^3.23.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
