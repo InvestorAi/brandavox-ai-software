@@ -36,14 +36,15 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   themeColor: [
     { media: '(prefers-color-scheme: dark)', color: '#020617' },
-    { media: '(prefers-color-scheme: light)', color: '#fafafa' },
+    { media: '(prefers-color-scheme: light)', color: '#f8faff' },
   ],
 };
 
-// Pre-paint theme script: applies the visitor's stored theme (or their
-// system preference) to <html data-theme> before anything renders, so
-// there is no flash of the wrong theme. Dark is the default.
-const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem('zreela-theme');if(t!=='light'&&t!=='dark'){t=window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';}document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='dark';}})();`;
+// Pre-paint theme script: applies the visitor's stored theme to
+// <html data-theme> before anything renders, so there is no flash of
+// the wrong theme. Light is the default on first visit (owner
+// correction 2026-12-14); a saved choice is always respected.
+const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem('zreela-theme');if(t!=='light'&&t!=='dark'){t='light';}document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='light';}})();`;
 
 export default function RootLayout({
   children,
@@ -51,7 +52,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="h-full dark antialiased" suppressHydrationWarning>
+    <html lang="en" data-theme="light" className="h-full antialiased" suppressHydrationWarning>
       <body className="min-h-full flex flex-col bg-background text-text-primary">
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {children}

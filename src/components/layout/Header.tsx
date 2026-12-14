@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { Menu, Bell, Search, Sun, Moon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 
@@ -11,17 +11,22 @@ interface HeaderProps {
 }
 
 export function Header({ onMenuToggle, onSearchClick, className }: HeaderProps) {
-  const [isLightMode, setIsLightMode] = useState(false);
-
-  // Sync theme with document element
-  useEffect(() => {
-    const root = document.documentElement;
-    if (isLightMode) {
-      root.classList.add('light');
-    } else {
-      root.classList.remove('light');
+  // One theme system site-wide: data-theme on <html>, persisted in
+  // localStorage 'zreela-theme', light by default on first visit
+  // (set pre-paint by the root layout script). This header toggle
+  // flips the same attribute the marketing ThemeToggle uses; the
+  // icon follows the theme via CSS, so no state is needed.
+  const toggleTheme = () => {
+    const next =
+      document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = next;
+    document.documentElement.classList.remove('light');
+    try {
+      localStorage.setItem('zreela-theme', next);
+    } catch {
+      // Storage unavailable: applies to this page only.
     }
-  }, [isLightMode]);
+  };
 
   return (
     <header
@@ -68,11 +73,13 @@ export function Header({ onMenuToggle, onSearchClick, className }: HeaderProps) 
 
         {/* Theme Toggle */}
         <button
-          onClick={() => setIsLightMode(!isLightMode)}
+          onClick={toggleTheme}
           className="p-2 text-text-muted hover:text-text-primary hover:bg-background/50 rounded-badge transition-colors cursor-pointer"
-          title={isLightMode ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+          title="Toggle light and dark theme"
+          aria-label="Toggle light and dark theme"
         >
-          {isLightMode ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />}
+          <Sun className="theme-icon-sun w-5 h-5" />
+          <Moon className="theme-icon-moon w-5 h-5" />
         </button>
 
         {/* Notifications */}

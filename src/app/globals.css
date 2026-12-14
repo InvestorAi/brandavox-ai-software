@@ -50,8 +50,8 @@
 
 /* ===== Site light theme (data-theme="light" on <html>) =====
    Set pre-paint by the inline script in the root layout (stored
-   choice in localStorage 'zreela-theme', else prefers-color-scheme;
-   dark is the default). Only the token values change — every surface
+   choice in localStorage 'zreela-theme'; light is the default on
+   first visit, 2026-12-14). Only the token values change — every surface
    built on the tokens follows. Brand purples stay the accent. */
 [data-theme="light"] {
   --background: #f8faff;

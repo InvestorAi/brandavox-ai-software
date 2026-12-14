@@ -2,8 +2,8 @@
 
 // ThemeToggle — sun/moon switch for the site's light/dark themes.
 // The actual theme is applied pre-paint by the inline script in the
-// root layout (localStorage 'zreela-theme', else the visitor's
-// prefers-color-scheme; dark by default). This button flips the
+// root layout (localStorage 'zreela-theme'; light by default on
+// first visit, saved choice respected). This button flips the
 // data-theme attribute on <html> and persists the choice. Both icons
 // are rendered and CSS shows the one matching the active theme, so
 // the button is correct before hydration and never needs state.
