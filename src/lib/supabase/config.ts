@@ -16,6 +16,6 @@ export function isProduction(): boolean {
   return process.env.NODE_ENV === 'production';
 }
 
-/** Plain refusal shown wherever sign-in is unavailable because accounts are not live yet. */
+/** Plain neutral refusal shown wherever sign-in is unavailable (backend not configured). */
 export const AUTH_UNAVAILABLE_MESSAGE =
-  'Sign-in is not available yet — Zreela accounts are launching soon.';
+  'Sign-in is temporarily unavailable. Please try again shortly.';

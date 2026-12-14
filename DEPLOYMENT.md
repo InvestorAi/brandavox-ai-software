@@ -56,7 +56,7 @@ must never be reintroduced.)
 
 > **Fail-closed note:** with no Supabase variables set, a production
 > deployment refuses sign-in and all protected pages/APIs plainly
-> ("Sign-in is not available yet") instead of serving the app. The
+> ("Sign-in is temporarily unavailable") instead of serving the app. The
 > permissive local mode exists only under `next dev`.
 
 ---

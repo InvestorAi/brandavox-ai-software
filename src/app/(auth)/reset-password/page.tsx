@@ -116,8 +116,7 @@ export default function ResetPasswordPage() {
         </div>
 
         <div className="relative flex justify-between text-xs text-text-muted font-mono">
-          <span>SYSTEM VERSION: 2.0.0</span>
-          <span>EST. 2026</span>
+          <span>A product of Brandavox Ltd</span>
         </div>
       </div>
 

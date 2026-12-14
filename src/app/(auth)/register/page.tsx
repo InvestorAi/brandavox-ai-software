@@ -42,7 +42,7 @@ const PLAN_IDS: PlanId[] = ['free', 'starter', 'creator', 'studio', 'agency'];
 const formatCredits = (n: number): string =>
   n >= 1_000_000 ? `${(n / 1_000_000).toLocaleString('en-NG')}M` : n.toLocaleString('en-NG');
 
-const UNAVAILABLE_MESSAGE = 'Registration is not available yet — Zreela accounts are launching soon.';
+const UNAVAILABLE_MESSAGE = 'Registration is temporarily unavailable. Please try again shortly.';
 
 // Zod validation schemas for each step
 const step1Schema = z.object({

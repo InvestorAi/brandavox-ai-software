@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   const next = safeNext(searchParams.get('next'));
 
   if (!isSupabaseConfigured()) {
-    return NextResponse.redirect(`${origin}/login?error=Sign-in is not available yet`);
+    return NextResponse.redirect(`${origin}/login?error=Sign-in is temporarily unavailable. Please try again shortly.`);
   }
 
   try {

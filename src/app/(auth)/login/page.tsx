@@ -8,7 +8,7 @@ import * as z from 'zod';
 import { Mail, Lock, Loader2, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import Link from 'next/link';
 
-const UNAVAILABLE_MESSAGE = 'Sign-in is not available yet — Zreela accounts are launching soon.';
+const UNAVAILABLE_MESSAGE = 'Sign-in is temporarily unavailable. Please try again shortly.';
 
 const loginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
@@ -97,8 +97,7 @@ export default function LoginPage() {
 
         {/* Footer info */}
         <div className="relative flex justify-between text-xs text-text-muted font-mono">
-          <span>SYSTEM VERSION: 2.0.0</span>
-          <span>EST. 2026</span>
+          <span>A product of Brandavox Ltd</span>
         </div>
       </div>
 

@@ -112,12 +112,31 @@ button.neon-btn:hover:not(:disabled) {
   display: none;
 }
 
-/* The logo artwork is never recoloured and carries no backing chip:
-   it stands directly on the page background in both themes
-   (owner ruling 2026-12-09). */
+/* The logo artwork is never recoloured, redrawn or stretched. The
+   wordmark is white, so on light surfaces the original artwork sits
+   on a dark plate (owner approval 2026-12-14, as on Strimecut);
+   dark mode is unchanged, artwork directly on the background. */
 .logo-chip {
   display: inline-flex;
   align-items: center;
+}
+[data-theme="light"] .logo-chip {
+  background: linear-gradient(135deg, #111827 0%, #020617 100%);
+  border-radius: 12px;
+  padding: 8px 14px;
+}
+[data-theme="light"] .logo-chip-lg {
+  padding: 16px 20px;
+}
+/* Keep the shine sweep aligned to the artwork inside the plate. */
+[data-theme="light"] .logo-shine::after {
+  inset: 8px 14px;
+}
+
+/* Hero headline gradient, deepened on light so every stop passes
+   4.5:1 against the light background (dark stops unchanged). */
+[data-theme="light"] .rotator-phrase {
+  background-image: linear-gradient(90deg, #1a4fd6, #0069c7, #0077b6);
 }
 
 /* The register card's hard-coded dark neumorphism flips to its light
