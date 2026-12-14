@@ -130,7 +130,7 @@ export default function ForgotPasswordPage() {
           ) : (
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
               {!configured && (
-                <div className="p-4 bg-amber-950/30 border border-amber-500/20 text-amber-300 text-sm rounded-md font-sans">
+                <div className="p-4 notice-amber border text-sm rounded-md font-sans">
                   {UNAVAILABLE_MESSAGE}
                 </div>
               )}

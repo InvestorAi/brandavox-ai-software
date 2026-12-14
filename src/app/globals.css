@@ -122,6 +122,19 @@ button.neon-btn:hover:not(:disabled) {
 
 /* The register card's hard-coded dark neumorphism flips to its light
    counterpart under the light theme. */
+/* Amber notice banner (auth "unavailable" message): readable in
+   both themes — pale amber on light, deep amber on dark. */
+.notice-amber {
+  background: rgba(120, 53, 15, 0.30);
+  border-color: rgba(245, 158, 11, 0.20);
+  color: #fcd34d;
+}
+[data-theme="light"] .notice-amber {
+  background: #fef3c7;
+  border-color: rgba(217, 119, 6, 0.35);
+  color: #92400e;
+}
+
 [data-theme="light"] .neumorphism-card-dark {
   background: #ffffff;
   border-color: rgba(13, 27, 62, 0.10);

@@ -262,7 +262,7 @@ export default function RegisterPage() {
         )}
 
         {!configured && (
-          <div className="mb-6 p-4 bg-amber-950/30 border border-amber-500/20 text-amber-300 text-sm rounded-md font-sans">
+          <div className="mb-6 p-4 notice-amber border text-sm rounded-md font-sans">
             {UNAVAILABLE_MESSAGE}
           </div>
         )}
