@@ -1,5 +1,29 @@
 {
   "framework": "nextjs",
   "buildCommand": "next build --webpack",
-  "outputDirectory": ".next"
+  "outputDirectory": ".next",
+  "redirects": [
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "zreela.vercel.app"
+        }
+      ],
+      "destination": "https://zreela.brandavox.com/",
+      "permanent": true
+    },
+    {
+      "source": "/:path((?!api/).+)",
+      "has": [
+        {
+          "type": "host",
+          "value": "zreela.vercel.app"
+        }
+      ],
+      "destination": "https://zreela.brandavox.com/:path",
+      "permanent": true
+    }
+  ]
 }
