@@ -49,6 +49,14 @@ const SECTIONS: LegalSection[] = [
       'Plan and credit records — which plan you are on, your credit balance, and how credits are used, so your allowance is counted fairly.',
       'Basic usage and device data — the pages and features you use, your browser and device type, and error logs, so we can run the service, fix faults and understand what to improve.',
       'Preferences on your device — for example, your choice of light or dark theme is remembered in your browser\u2019s local storage so the site opens the way you left it.',
+      'Analytics data — through Google Tag Manager and Google Analytics 4, the pages you visit, how you move through the site, and basic device and browser information, collected with cookies and similar identifiers as described under \u201cAnalytics and cookies\u201d below.',
+    ],
+  },
+  {
+    heading: 'Analytics and cookies',
+    paragraphs: [
+      'We use Google Tag Manager to load Google Analytics 4 on Zreela. Google Analytics uses cookies and similar identifiers to tell visits apart and to report, in aggregate, which pages people view, how they found the site, and what devices and browsers they use. We use those reports to understand what is working and what to improve; we do not use analytics to read your stories or your videos.',
+      'You can block or delete cookies in your browser settings, and you can use browser tools that limit analytics tracking. Blocking analytics cookies does not stop you from using Zreela, although blocking the cookies the site needs to keep you signed in will.',
     ],
   },
   {
@@ -76,7 +84,7 @@ const SECTIONS: LegalSection[] = [
   {
     heading: 'Who we share information with',
     paragraphs: [
-      'We share information only with the service providers we need to operate the platform — for example, the providers behind our hosting, storage, AI processing and email delivery — and only the pieces each one needs to do its job. We may also share information where the law requires it, or to protect the service and its users from abuse.',
+      'We share information only with the service providers we need to operate the platform — for example, the providers behind our hosting, storage, AI processing and email delivery, and Google for the analytics described above — and only the pieces each one needs to do its job. We may also share information where the law requires it, or to protect the service and its users from abuse.',
     ],
   },
   {
@@ -137,7 +145,7 @@ export default function PrivacyPolicyPage() {
     <LegalPage
       label="Privacy"
       title="Privacy Policy"
-      effectiveDate="8 December 2026"
+      effectiveDate="15 December 2026"
       intro={[
         'This policy explains, in plain words, what information Zreela collects when you create story videos with us, why we collect it, and the choices you have. We have kept it short on purpose: if anything here is unclear, ask us.',
       ]}

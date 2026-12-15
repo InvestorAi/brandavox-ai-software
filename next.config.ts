@@ -11,8 +11,11 @@ import type { NextConfig } from "next";
 // this project's own storage; connections only to this origin and
 // the account backend (https + wss). Google Fonts is loaded via a
 // CSS @import in globals.css, so style-src/font-src additionally
-// allow the two Google Fonts hosts. Objects are banned outright
-// and forms may only post back to this origin.
+// allow the two Google Fonts hosts. Google Tag Manager (container
+// GTM-NC84HRMM, with GA4 inside it) is allowed in script-src,
+// connect-src, img-src and frame-src (the noscript iframe).
+// Objects are banned outright and forms may only post back to
+// this origin.
 const supabaseOrigin = (() => {
   try {
     return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || "").origin;
@@ -23,16 +26,17 @@ const supabaseOrigin = (() => {
 const supabaseWs = supabaseOrigin.replace(/^https:/, "wss:");
 const contentSecurityPolicy = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  `img-src 'self' data: blob: https://images.unsplash.com ${supabaseOrigin}`.trim(),
+  `img-src 'self' data: blob: https://images.unsplash.com https://www.googletagmanager.com https://www.google-analytics.com ${supabaseOrigin}`.trim(),
   `media-src 'self' blob: ${supabaseOrigin}`.trim(),
-  `connect-src 'self' ${supabaseOrigin} ${supabaseWs} https://*.ingest.sentry.io https://*.ingest.de.sentry.io`.trim(),
+  `connect-src 'self' ${supabaseOrigin} ${supabaseWs} https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com`.trim(),
   "font-src 'self' data: https://fonts.gstatic.com",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
+  "frame-src https://www.googletagmanager.com",
   "frame-ancestors 'none'",
 ].join("; ");
 
