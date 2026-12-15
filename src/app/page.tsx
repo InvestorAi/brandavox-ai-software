@@ -236,7 +236,7 @@ export default function LandingPage() {
       <section className="relative overflow-hidden min-h-[calc(100svh-4rem)] flex items-center">
         <HeroBackgroundVideo />
         <div className="hero-shade" aria-hidden="true" />
-        <div className="relative max-w-7xl mx-auto px-6 py-20 lg:py-24 w-full">
+        <div className="relative z-10 max-w-7xl mx-auto px-6 py-20 lg:py-24 w-full">
         <div className="max-w-2xl space-y-6" data-reveal="right" data-reveal-sync="">
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-surface border border-border-custom rounded-badge text-[10px] font-mono text-accent uppercase tracking-widest">
             <Sparkles className="w-3.5 h-3.5" />
@@ -277,28 +277,31 @@ export default function LandingPage() {
                 <Wand2 className="w-3.5 h-3.5 text-accent" />
                 Script · Storyboard · Voice · Render
               </span>
-              <button
-                type="button"
-                onClick={startCreating}
+              {/* Real link, not a JS-only button: before hydration (or if
+                  hydration fails) Create still takes the visitor to the
+                  story studio, carrying their typed idea when there is one. */}
+              <a
+                href={idea.trim() ? `/story?idea=${encodeURIComponent(idea.trim())}` : '/story'}
+                onClick={(e) => { e.preventDefault(); startCreating(); }}
                 className="neon-btn bg-accent hover:bg-accent-hover text-white text-xs font-mono uppercase tracking-wider px-5 py-3 rounded-badge transition-colors flex items-center gap-2 cursor-pointer"
               >
                 <span>Create</span>
                 <ArrowRight className="w-4 h-4" />
-              </button>
+              </a>
             </div>
           </div>
 
           {/* Intent chips */}
           <div className="flex flex-wrap gap-2 mt-5">
             {IDEA_CHIPS.map((chip) => (
-              <button
+              <a
                 key={chip.label}
-                type="button"
-                onClick={() => setIdea(chip.prompt)}
+                href={`/story?idea=${encodeURIComponent(chip.prompt)}`}
+                onClick={(e) => { e.preventDefault(); setIdea(chip.prompt); }}
                 className="text-xs font-sans text-text-muted hover:text-text-primary bg-surface hover:border-accent/50 border border-border-custom px-3.5 py-2 rounded-full transition-colors cursor-pointer"
               >
                 {chip.label}
-              </button>
+              </a>
             ))}
           </div>
         </div>
@@ -307,7 +310,7 @@ export default function LandingPage() {
         {/* Floating scene card over the clear side of the hero video */}
         <aside
           aria-hidden="true"
-          className="hero-scene-card hidden lg:block absolute right-[4vw] bottom-[12vh] w-[340px] bg-surface/90 backdrop-blur-md border border-border-custom rounded-card p-5 shadow-2xl"
+          className="hero-scene-card pointer-events-none hidden lg:block absolute right-[4vw] bottom-[12vh] w-[340px] bg-surface/90 backdrop-blur-md border border-border-custom rounded-card p-5 shadow-2xl"
         >
           <span className="font-display font-bold text-accent text-sm">Scene 4 of 6</span>
           <p className="mt-1.5 text-sm text-text-muted leading-relaxed">
@@ -323,7 +326,7 @@ export default function LandingPage() {
       </section>
 
       {/* TEMPLATE MARQUEE */}
-      <div aria-hidden="true" className="bg-[#0B1B33] text-[#DFF3FF] py-4 overflow-hidden">
+      <div aria-hidden="true" className="pointer-events-none bg-[#0B1B33] text-[#DFF3FF] py-4 overflow-hidden">
         <div className="template-marquee-track font-display font-bold text-sm tracking-[0.14em]">
           {[0, 1].map((copy) => (
             <span key={copy}>

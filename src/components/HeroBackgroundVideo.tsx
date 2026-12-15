@@ -41,7 +41,7 @@ export default function HeroBackgroundVideo() {
   return (
     <video
       ref={ref}
-      className="hero-bg-video absolute inset-0 w-full h-full object-cover"
+      className="hero-bg-video pointer-events-none absolute inset-0 w-full h-full object-cover"
       src="/videos/hero-bg.mp4"
       poster="/videos/hero-poster.jpg"
       muted

@@ -46,7 +46,7 @@ export default function TemplatePreviewVideo({ src }: { src: string }) {
   return (
     <video
       ref={ref}
-      className="absolute inset-0 w-full h-full object-cover"
+      className="pointer-events-none absolute inset-0 w-full h-full object-cover"
       src={src}
       muted
       loop
