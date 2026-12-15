@@ -231,11 +231,11 @@ export default function LandingPage() {
       </header>
 
       {/* HERO + PROMPT COMPOSER */}
-      <section className="relative overflow-hidden">
+      <section className="relative overflow-hidden min-h-[calc(100svh-4rem)] flex items-center">
         <HeroBackgroundVideo />
         <div className="hero-shade" aria-hidden="true" />
-        <div className="relative max-w-7xl mx-auto px-6 pt-20 pb-16 lg:pt-28 w-full">
-        <div className="max-w-3xl mx-auto text-center space-y-6" data-reveal="right" data-reveal-sync="">
+        <div className="relative max-w-7xl mx-auto px-6 py-20 lg:py-24 w-full">
+        <div className="max-w-2xl space-y-6" data-reveal="right" data-reveal-sync="">
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-surface border border-border-custom rounded-badge text-[10px] font-mono text-accent uppercase tracking-widest">
             <Sparkles className="w-3.5 h-3.5" />
             <span>Story &amp; faceless video studio</span>
@@ -250,7 +250,7 @@ export default function LandingPage() {
             </span>
           </h1>
 
-          <p className="text-base md:text-lg text-text-muted leading-relaxed max-w-2xl mx-auto">
+          <p className="text-base md:text-lg text-text-muted leading-relaxed max-w-xl">
             Describe the story. {PRODUCT.name} writes the script, builds the storyboard,
             voices the narration and renders the complete video — no camera, no editing
             timeline, no juggling five tools.
@@ -258,7 +258,7 @@ export default function LandingPage() {
         </div>
 
         {/* Prompt composer */}
-        <div className="max-w-3xl mx-auto mt-10" data-reveal="left" data-reveal-sync="">
+        <div className="max-w-2xl mt-10" data-reveal="left" data-reveal-sync="">
           <div className="neon-glow prompt-glow bg-surface border border-border-custom rounded-card p-4 md:p-5 space-y-4 focus-within:border-accent/60 transition-colors">
             <textarea
               value={idea}
@@ -287,7 +287,7 @@ export default function LandingPage() {
           </div>
 
           {/* Intent chips */}
-          <div className="flex flex-wrap justify-center gap-2 mt-5">
+          <div className="flex flex-wrap gap-2 mt-5">
             {IDEA_CHIPS.map((chip) => (
               <button
                 key={chip.label}
@@ -301,7 +301,35 @@ export default function LandingPage() {
           </div>
         </div>
         </div>
+
+        {/* Floating scene card over the clear side of the hero video */}
+        <aside
+          aria-hidden="true"
+          className="hero-scene-card hidden lg:block absolute right-[4vw] bottom-[12vh] w-[340px] bg-surface/90 backdrop-blur-md border border-border-custom rounded-card p-5 shadow-2xl"
+        >
+          <span className="font-display font-bold text-accent text-sm">Scene 4 of 6</span>
+          <p className="mt-1.5 text-sm text-text-muted leading-relaxed">
+            &ldquo;The tortoise smiled, because the drum was already his.&rdquo;
+          </p>
+          <div className="mt-3 h-2 rounded-full bg-border-custom/60 overflow-hidden">
+            <div className="hero-scene-bar h-full rounded-full bg-gradient-to-r from-[#2262FF] to-[#5EE3FF]" />
+          </div>
+          <span className="mt-2.5 block text-[10px] font-mono uppercase tracking-wider text-text-muted">
+            Storyboard · Voice · Motion · Rendering
+          </span>
+        </aside>
       </section>
+
+      {/* TEMPLATE MARQUEE */}
+      <div aria-hidden="true" className="bg-[#0B1B33] text-[#DFF3FF] py-4 overflow-hidden">
+        <div className="template-marquee-track font-display font-bold text-sm tracking-[0.14em]">
+          {[0, 1].map((copy) => (
+            <span key={copy}>
+              {'FOLKTALE • MYSTERY • HISTORY • MARKET LESSON • 60-SECOND WONDER • HUMAN STORY • '}
+            </span>
+          ))}
+        </div>
+      </div>
 
       {/* CAPABILITIES */}
       <section className="border-t border-border-custom bg-surface/20 py-24">

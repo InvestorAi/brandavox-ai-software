@@ -327,30 +327,97 @@ button.neon-btn:hover:not(:disabled) {
 /* -- Hero background video + shade: the clip sits behind the hero
    content under a theme-aware gradient shade so the headline and the
    prompt card stay perfectly readable in both themes. -- */
+/* Immersive hero (owner direction 2026-12-15): the background video
+   fills the whole hero at full strength with a slow drift; the veil
+   sits only behind the copy on the left so the picture stays clear
+   on the right. Light truly light, dark truly dark, no white wash. */
 .hero-bg-video {
-  opacity: 0.55;
+  opacity: 1;
+  transform: scale(1.12);
+  animation: hero-drift 18s ease-in-out infinite alternate;
+}
+@keyframes hero-drift {
+  from { transform: scale(1.12) translateX(-1.5%); }
+  to { transform: scale(1.2) translateX(1.5%); }
 }
 .hero-shade {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    rgba(2, 6, 23, 0.84) 0%,
-    rgba(2, 6, 23, 0.62) 45%,
-    rgba(2, 6, 23, 0.92) 100%
-  );
+  background:
+    linear-gradient(
+      90deg,
+      rgba(2, 6, 23, 0.94) 0%,
+      rgba(2, 6, 23, 0.82) 42%,
+      rgba(2, 6, 23, 0.16) 72%,
+      rgba(0, 182, 255, 0.10) 100%
+    ),
+    linear-gradient(0deg, rgba(2, 6, 23, 0.92) 0%, transparent 22%);
 }
 [data-theme="light"] .hero-bg-video {
-  opacity: 0.38;
+  opacity: 1;
 }
 [data-theme="light"] .hero-shade {
-  background: linear-gradient(
-    180deg,
-    rgba(248, 250, 255, 0.90) 0%,
-    rgba(248, 250, 255, 0.74) 45%,
-    rgba(248, 250, 255, 0.95) 100%
-  );
+  background:
+    linear-gradient(
+      90deg,
+      rgba(246, 250, 255, 0.96) 0%,
+      rgba(246, 250, 255, 0.88) 42%,
+      rgba(246, 250, 255, 0.18) 72%,
+      rgba(0, 182, 255, 0.10) 100%
+    ),
+    linear-gradient(0deg, #f6faff 0%, transparent 22%);
+}
+@media (max-width: 1023px) {
+  .hero-shade {
+    background:
+      linear-gradient(
+        0deg,
+        rgba(2, 6, 23, 0.96) 8%,
+        rgba(2, 6, 23, 0.68) 55%,
+        rgba(2, 6, 23, 0.22) 100%
+      );
+  }
+  [data-theme="light"] .hero-shade {
+    background:
+      linear-gradient(
+        0deg,
+        rgba(246, 250, 255, 0.97) 8%,
+        rgba(246, 250, 255, 0.72) 55%,
+        rgba(246, 250, 255, 0.25) 100%
+      );
+  }
+}
+
+/* Floating scene card over the hero video + template marquee strip. */
+.hero-scene-card {
+  animation: hero-float 5s ease-in-out infinite;
+}
+@keyframes hero-float {
+  50% { transform: translateY(-14px); }
+}
+.hero-scene-bar {
+  animation: hero-fill 3.2s ease-in-out infinite alternate;
+}
+@keyframes hero-fill {
+  from { width: 72%; }
+  to { width: 92%; }
+}
+.template-marquee-track {
+  display: inline-block;
+  white-space: nowrap;
+  animation: template-marquee 22s linear infinite;
+}
+@keyframes template-marquee {
+  to { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-bg-video,
+  .hero-scene-card,
+  .hero-scene-bar,
+  .template-marquee-track {
+    animation: none;
+  }
 }
 
 /* -- Hero prompt box: the standing neon ring, intensifying on hover
