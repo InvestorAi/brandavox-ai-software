@@ -26,12 +26,12 @@ export default function LogoIntro() {
     if (
       window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
       window.location.hash ||
-      sessionStorage.getItem('zreela-intro-seen')
+      sessionStorage.getItem('zreela-intro-seen-v2')
     ) {
       finish();
       return;
     }
-    sessionStorage.setItem('zreela-intro-seen', '1');
+    sessionStorage.setItem('zreela-intro-seen-v2', '1');
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const exitTimer = setTimeout(() => setPhase('exit'), 2400);
@@ -77,7 +77,7 @@ export default function LogoIntro() {
       <button
         type="button"
         onClick={finish}
-        className="zr-intro-skip absolute right-6 top-6 z-50 flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono text-xs transition-all"
+        className="zr-intro-skip absolute right-6 top-6 z-50 flex cursor-pointer items-center gap-1.5 font-mono text-xs"
       >
         <span>Skip Intro</span>
         <ArrowRight className="h-3 w-3" />
@@ -90,7 +90,7 @@ export default function LogoIntro() {
             src="/brand/zreela-icon.png"
             alt=""
             aria-hidden="true"
-            className="zr-intro-mark absolute inset-0 m-auto h-24 w-24 rounded-[26%] object-cover drop-shadow-[0_14px_40px_rgba(106,0,255,0.65)] sm:h-28 sm:w-28"
+            className="zr-intro-mark absolute inset-0 m-auto h-24 w-24 object-contain sm:h-28 sm:w-28"
             draggable={false}
           />
           {/* Then the original lockup reveals in its place. */}

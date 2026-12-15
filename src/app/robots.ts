@@ -18,7 +18,7 @@ export default function robots(): MetadataRoute.Robots {
         '/motion',
         '/translation',
         '/design',
-        '/viral-reels',
+        '/short-clips',
         '/projects',
         '/developer',
         '/settings',

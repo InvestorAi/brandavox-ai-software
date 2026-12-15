@@ -75,7 +75,7 @@ const SECTIONS: NavSection[] = [
       { name: 'Image', href: '/image', icon: Image },
       { name: 'Voice', href: '/voice', icon: Volume2 },
       { name: 'Voice Cloning', href: '/voice-cloning', icon: Mic },
-      { name: 'Viral Reels', href: '/viral-reels', icon: Video },
+      { name: 'Short Clips', href: '/short-clips', icon: Video },
       { name: 'Motion', href: '/motion', icon: Film },
       { name: 'Translation', href: '/translation', icon: Languages },
       { name: 'Design', href: '/design', icon: Palette },

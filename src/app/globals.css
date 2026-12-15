@@ -651,18 +651,14 @@ button.neon-btn:hover:not(:disabled) {
 @keyframes zr-intro-failsafe { to { opacity: 0; visibility: hidden; pointer-events: none; } }
 .zr-intro { animation: zr-intro-failsafe 0.4s ease 3.8s forwards; }
 .zr-intro-skip {
-  border-color: rgba(255, 255, 255, 0.35);
-  background: rgba(18, 0, 46, 0.55);
   color: #f3eaff;
-  backdrop-filter: blur(6px);
 }
 .zr-intro-skip:hover {
-  background: rgba(18, 0, 46, 0.85);
   color: #fff;
+  text-decoration: underline;
 }
 .zr-intro-tag {
   color: #f3eaff;
-  text-shadow: 0 2px 14px rgba(18, 0, 46, 0.9);
 }
 @keyframes zr-intro-mark-calm {
   0% { opacity: 0; transform: translateY(22px) scale(0.96); }

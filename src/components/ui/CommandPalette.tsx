@@ -25,7 +25,7 @@ const commands: CommandItem[] = [
   { name: 'Image Studio', category: 'Create', href: '/image', icon: Image },
   { name: 'Voice Studio', category: 'Create', href: '/voice', icon: Volume2 },
   { name: 'Voice Cloning', category: 'Create', href: '/voice-cloning', icon: Mic },
-  { name: 'Viral Reels', category: 'Create', href: '/viral-reels', icon: Video },
+  { name: 'Short Clips', category: 'Create', href: '/short-clips', icon: Video },
   { name: 'Motion', category: 'Create', href: '/motion', icon: Film },
   { name: 'Translation', category: 'Create', href: '/translation', icon: Languages },
   { name: 'Design Studio', category: 'Create', href: '/design', icon: Palette },

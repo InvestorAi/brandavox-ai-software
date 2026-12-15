@@ -10,11 +10,11 @@ import Link from 'next/link';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { Video, Clapperboard } from 'lucide-react';
 
-export default function ViralReelsPage() {
+export default function ShortClipsPage() {
   return (
     <div className="space-y-8 font-sans text-xs">
       <PageHeader
-        title="Shorts"
+        title="Short Clips Studio"
         description="Short vertical films for TikTok, Reels and YouTube Shorts."
       />
       <div className="bg-surface border border-border-custom p-8 rounded-card max-w-2xl space-y-4">
@@ -26,7 +26,7 @@ export default function ViralReelsPage() {
         </div>
         <p className="text-text-muted leading-relaxed">
           Cutting a long video into short clips is not available in Zreela yet — no tool can promise
-          a clip will go viral, and we will not pretend to. What works today: create a story in
+          a clip will blow up, and we will not pretend to. What works today: create a story in
           Story Studio and choose the 9:16 format to render a vertical short film with voices,
           captions and motion, ready to post.
         </p>

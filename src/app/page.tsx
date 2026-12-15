@@ -21,6 +21,7 @@ import {
   Fingerprint,
   Image as ImageIcon,
   Languages,
+  MessageCircle,
   Mic,
   Palette,
   PenLine,
@@ -29,6 +30,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import { PRODUCT } from '@/lib/brand';
+import { PLANS, formatNgn } from '@/config/pricing';
 import { TEMPLATES } from '@/lib/story/niches';
 import JsonLd from '@/components/JsonLd';
 import ScrollReveal from '@/components/ScrollReveal';
@@ -93,14 +95,14 @@ const STUDIOS = [
   },
   {
     icon: Scissors,
-    name: 'Viral Reels Studio',
-    description: 'Cut long videos into short clips with captions, ready to share.',
-    href: '/viral-reels',
+    name: 'Short Clips Studio',
+    description: 'Make short vertical story films, scene by scene, ready to share.',
+    href: '/short-clips',
   },
   {
     icon: Clapperboard,
     name: 'Motion Studio',
-    description: 'Bring still images to life with movement and scene timing.',
+    description: 'Add gentle image-motion over still scene pictures, with scene timing.',
     href: '/motion',
   },
   {
@@ -127,8 +129,8 @@ const CAPABILITIES = [
   {
     icon: ImageIcon,
     title: 'Pictures and a voice for every scene',
-    body: 'Each scene gets its own image, and the Motion Studio gives those images movement. Pick a voice for the narration, or clone your own, and hear the whole story read the way you wrote it.',
-    points: ['One image per scene, in a consistent style', 'Images brought to life with motion', 'Stock voices, or your own cloned voice'],
+    body: 'Each scene gets its own image, and the Motion Studio adds gentle image-motion over those still pictures. Pick a voice for the narration, or clone your own, and hear the whole story read the way you wrote it.',
+    points: ['One image per scene, in a consistent style', 'Image-motion over stills in limited mode', 'Stock voices, or your own cloned voice'],
   },
   {
     icon: Film,
@@ -195,15 +197,15 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="glow-bg min-h-screen bg-background text-text-primary flex flex-col font-sans selection:bg-accent selection:text-white">
+    <div className="glow-bg min-h-screen overflow-x-clip bg-background text-text-primary flex flex-col font-sans selection:bg-accent selection:text-white">
       <LogoIntro />
       <JsonLd />
       <ScrollReveal />
       {/* NAV */}
       <header className="border-b border-border-custom bg-background/80 backdrop-blur-sm sticky top-0 z-40">
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-          <Link href="/" className="logo-shine logo-chip flex items-center gap-3">
-            <img src="/brand/zreela-lockup-plain.png" alt="Zreela" className="logo-animated h-10 w-auto" />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+          <Link href="/" className="logo-shine logo-chip flex shrink-0 items-center gap-3">
+            <img src="/brand/zreela-lockup-plain.png" alt="Zreela" className="logo-animated h-8 sm:h-10 w-auto max-w-none shrink-0" />
           </Link>
 
           <nav className="hidden md:flex items-center gap-8 text-xs font-mono uppercase tracking-wider text-text-muted">
@@ -217,13 +219,13 @@ export default function LandingPage() {
             <ThemeToggle />
             <Link
               href="/login"
-              className="nav-link text-xs font-mono uppercase tracking-wider text-text-primary px-4 py-2"
+              className="hidden sm:block whitespace-nowrap text-xs font-mono uppercase tracking-wider text-text-primary hover:text-accent transition-colors px-4 py-2"
             >
               Sign in
             </Link>
             <Link
               href="/register"
-              className="neon-btn bg-accent hover:bg-accent-hover text-white text-xs font-mono uppercase tracking-wider px-4 py-2.5 rounded-badge transition-colors flex items-center gap-1.5"
+              className="neon-btn whitespace-nowrap bg-accent hover:bg-accent-hover text-white text-[11px] sm:text-xs font-mono uppercase tracking-wider px-3 sm:px-4 py-2.5 rounded-badge transition-colors flex items-center gap-1.5"
             >
               <span>Start creating</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -236,7 +238,7 @@ export default function LandingPage() {
       <section className="relative overflow-hidden min-h-[calc(100svh-4rem)] flex items-center">
         <HeroBackgroundVideo />
         <div className="hero-shade" aria-hidden="true" />
-        <div className="relative z-10 max-w-7xl mx-auto px-6 py-20 lg:py-24 w-full">
+        <div className="relative z-10 max-w-7xl mx-auto px-6 py-14 lg:py-16 w-full">
         <div className="max-w-2xl space-y-6" data-reveal="right" data-reveal-sync="">
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-surface border border-border-custom rounded-badge text-[10px] font-mono text-accent uppercase tracking-widest">
             <Sparkles className="w-3.5 h-3.5" />
@@ -253,14 +255,15 @@ export default function LandingPage() {
           </h1>
 
           <p className="text-base md:text-lg text-text-muted leading-relaxed max-w-xl">
-            Describe the story. {PRODUCT.name} writes the script, builds the storyboard,
-            voices the narration and renders the complete video — no camera, no editing
-            timeline, no juggling five tools.
+            Posting story videos should not mean hiring actors, renting a studio or
+            spending your weekend in an editor. Describe the story and {PRODUCT.name}{' '}
+            writes the script, builds the storyboard, voices the narration and renders
+            the complete video — no camera, no editing timeline, no juggling five tools.
           </p>
         </div>
 
         {/* Prompt composer */}
-        <div className="max-w-2xl mt-10" data-reveal="left" data-reveal-sync="">
+        <div className="max-w-2xl mt-8" data-reveal="left" data-reveal-sync="">
           <div className="neon-glow prompt-glow bg-surface border border-border-custom rounded-card p-4 md:p-5 space-y-4 focus-within:border-accent/60 transition-colors">
             <textarea
               value={idea}
@@ -290,6 +293,32 @@ export default function LandingPage() {
               </a>
             </div>
           </div>
+
+          {/* Price anchor + clear doors, first screen */}
+          <div className="mt-5 flex flex-wrap items-center gap-2.5">
+            <Link
+              href="#pricing"
+              className="inline-flex items-center gap-2 bg-surface border border-border-custom hover:border-accent/60 text-text-primary text-xs font-semibold px-4 py-2.5 rounded-full transition-colors"
+            >
+              Start free with 30 credits
+              <span className="text-text-muted font-normal">· Paid plans from {formatNgn(7500)}/month</span>
+              <ArrowRight className="w-3.5 h-3.5 text-accent" />
+            </Link>
+            <a
+              href="https://wa.me/2349029588099?text=Hello%20Brandavox%2C%20I%20want%20to%20start%20with%20Zreela"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 bg-[#128C4B] hover:bg-[#0E733D] text-white text-xs font-semibold px-4 py-2.5 rounded-full transition-colors"
+            >
+              <MessageCircle className="w-4 h-4" />
+              WhatsApp +234 902 958 8099
+            </a>
+          </div>
+          <p className="mt-4 max-w-xl bg-surface/95 border border-border-custom rounded-badge px-4 py-3 text-xs leading-relaxed text-text-muted">
+            <span className="font-semibold text-text-primary">Honest note on motion:</span>{' '}
+            Zreela is in limited mode today. Scenes use image-motion over still
+            pictures with voiceover — not actors truly moving and talking yet.
+          </p>
 
           {/* Intent chips */}
           <div className="flex flex-wrap gap-2 mt-5">
@@ -335,6 +364,135 @@ export default function LandingPage() {
           ))}
         </div>
       </div>
+
+      {/* PRICING — visible on the homepage, never reveal-hidden */}
+      <section id="pricing" className="border-t border-border-custom py-20 lg:py-24 scroll-mt-16">
+        <div className="max-w-7xl mx-auto px-6 space-y-10">
+          <div className="max-w-2xl space-y-3">
+            <span className="neon-label font-mono text-xs text-accent uppercase tracking-widest font-semibold block">
+              Pricing in naira
+            </span>
+            <h2 className="font-display text-3xl md:text-4xl font-bold text-text-primary">
+              Start free. Pay only when you publish more.
+            </h2>
+            <p className="text-sm md:text-base text-text-muted leading-relaxed">
+              Every plan includes the full workspace — script, storyboard, voice and
+              finished render. What changes is how much you can make each month.
+              Annual billing is ten months for twelve. One finished story video of
+              about 30 seconds costs roughly 15 credits, all in.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-5">
+            {PLANS.map((plan) => (
+              <div
+                key={plan.id}
+                className={`neon-card bg-surface border rounded-card p-6 flex flex-col gap-4 hover:border-accent/60 hover:-translate-y-0.5 transition-all ${
+                  plan.id === 'creator' ? 'border-accent/70' : 'border-border-custom'
+                }`}
+              >
+                <div className="space-y-1">
+                  <h3 className="font-display font-bold text-base text-text-primary flex items-center gap-2">
+                    {plan.name}
+                    {plan.id === 'creator' && (
+                      <span className="text-[9px] font-mono uppercase tracking-wider bg-accent text-white px-2 py-0.5 rounded-full">
+                        Popular
+                      </span>
+                    )}
+                  </h3>
+                  <p className="flex items-baseline gap-1">
+                    <span className="font-display text-3xl font-bold text-text-primary">
+                      {formatNgn(plan.priceNgnMonthly)}
+                    </span>
+                    <span className="text-xs text-text-muted">/month</span>
+                  </p>
+                  <p className="text-[11px] text-text-muted">
+                    {plan.priceNgnAnnual > 0
+                      ? `or ${formatNgn(plan.priceNgnAnnual)}/year`
+                      : 'No card needed to start'}
+                  </p>
+                </div>
+                <ul className="space-y-2 text-xs text-text-muted flex-1">
+                  <li className="flex items-start gap-2">
+                    <Check className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" />
+                    <span>{plan.creditsPerMonth.toLocaleString('en-NG')} credits every month</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" />
+                    <span>About {plan.approxVideosPerMonth} story videos a month</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" />
+                    <span>
+                      {plan.features.noWatermark
+                        ? 'No watermark, commercial use'
+                        : 'Zreela watermark, personal use'}
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check className="w-3.5 h-3.5 text-accent shrink-0 mt-0.5" />
+                    <span>
+                      {plan.features.voiceCloning
+                        ? 'Voice cloning included'
+                        : 'Voice Studio narration'}
+                    </span>
+                  </li>
+                </ul>
+                <Link
+                  href={`/register?plan=${plan.id}`}
+                  className={`w-full text-center text-xs font-mono uppercase tracking-wider py-3 rounded-badge font-semibold transition-colors ${
+                    plan.id === 'creator'
+                      ? 'neon-btn bg-accent hover:bg-accent-hover text-white'
+                      : 'bg-background hover:bg-surface border border-border-custom text-text-primary hover:border-accent/60'
+                  }`}
+                >
+                  {plan.id === 'free' ? 'Start free' : `Choose ${plan.name}`}
+                </Link>
+              </div>
+            ))}
+          </div>
+
+          <div className="neon-card bg-surface border border-accent/40 rounded-card p-6 md:p-8 flex flex-col md:flex-row md:items-center justify-between gap-5">
+            <div className="space-y-1.5 max-w-2xl">
+              <h3 className="font-display text-xl font-bold text-text-primary">
+                Founding offer: {formatNgn(35000)} for 3 months of Creator
+              </h3>
+              <p className="text-sm text-text-muted leading-relaxed">
+                For early creators who will publish while Zreela grows. Message us on
+                WhatsApp to claim it — paid plans are activated manually after
+                confirmed payment, so a real person confirms your plan with you.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3 shrink-0">
+              <a
+                href="https://wa.me/2349029588099?text=Hello%20Brandavox%2C%20I%20want%20the%20Zreela%20Founding%20offer"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 bg-[#128C4B] hover:bg-[#0E733D] text-white text-xs font-mono uppercase tracking-wider px-5 py-3 rounded-badge font-semibold transition-colors"
+              >
+                <MessageCircle className="w-4 h-4" />
+                Claim on WhatsApp
+              </a>
+              <Link
+                href="/pricing"
+                className="inline-flex items-center gap-2 bg-background border border-border-custom hover:border-accent/60 text-text-primary text-xs font-mono uppercase tracking-wider px-5 py-3 rounded-badge font-semibold transition-colors"
+              >
+                Full pricing
+                <ArrowRight className="w-3.5 h-3.5 text-accent" />
+              </Link>
+            </div>
+          </div>
+
+          <p className="text-xs md:text-sm text-text-muted leading-relaxed max-w-3xl">
+            <span className="font-semibold text-text-primary">Where Zreela honestly is today:</span>{' '}
+            the free route runs in limited mode — generated still pictures for each
+            scene, gentle image-motion over those stills, voiceover and a finished
+            render. It is not actors truly moving and talking yet, and we will not
+            sell it as that. What you make is genuinely generated for your story,
+            never stock footage dressed up as your film.
+          </p>
+        </div>
+      </section>
 
       {/* CAPABILITIES */}
       <section className="border-t border-border-custom bg-surface/20 py-24">

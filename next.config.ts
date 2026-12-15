@@ -53,6 +53,15 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  async redirects() {
+    return [
+      {
+        source: "/viral-reels",
+        destination: "/short-clips",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {
