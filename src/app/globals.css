@@ -622,3 +622,72 @@ button.neon-btn:hover:not(:disabled) {
 }
 
 
+
+/* -- Logo intro (owner direction, 2026-12-15): same standard as
+   Strackpoint/Strimecut. CLEAR full-bleed background video (the hero
+   clip) at full strength — never blank, white, washed or faded; the
+   poster is the ground so the first frame is already the scene. The
+   original mark alone rises and settles, then the original lockup
+   and tagline reveal, then the intro transitions up. Calm timing,
+   Zreela purple identity, skippable, reduced-motion skips. -- */
+.zr-intro {
+  background: #160038 url(/videos/hero-poster.jpg) center / cover no-repeat;
+}
+.zr-intro-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 1;
+  pointer-events: none;
+}
+.zr-intro-exit {
+  transform: translateY(-100%);
+  transition: transform 0.55s cubic-bezier(0.7, 0, 0.84, 0);
+}
+.zr-intro-skip {
+  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(18, 0, 46, 0.55);
+  color: #f3eaff;
+  backdrop-filter: blur(6px);
+}
+.zr-intro-skip:hover {
+  background: rgba(18, 0, 46, 0.85);
+  color: #fff;
+}
+.zr-intro-tag {
+  color: #f3eaff;
+  text-shadow: 0 2px 14px rgba(18, 0, 46, 0.9);
+}
+@keyframes zr-intro-mark-calm {
+  0% { opacity: 0; transform: translateY(22px) scale(0.96); }
+  32% { opacity: 1; transform: none; }
+  76% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-8px) scale(0.98); }
+}
+.zr-intro-mark {
+  /* Gone before the lockup reveals at 1.55s: never a double logo. */
+  animation: zr-intro-mark-calm 1.5s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+}
+@keyframes zr-intro-reveal {
+  0% { opacity: 0; visibility: hidden; transform: translateY(16px) scale(0.97); }
+  100% { opacity: 1; visibility: visible; transform: none; }
+}
+.zr-intro-reveal {
+  opacity: 0;
+  visibility: hidden;
+  animation: zr-intro-reveal 0.6s cubic-bezier(0.22, 0.8, 0.3, 1) 1.55s both;
+}
+.zr-intro-tagline {
+  opacity: 0;
+  visibility: hidden;
+  animation: zr-intro-reveal 0.6s cubic-bezier(0.22, 0.8, 0.3, 1) 1.75s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .zr-intro-video { display: none; }
+  .zr-intro-mark { animation: none !important; display: none; }
+  .zr-intro-reveal,
+  .zr-intro-tagline { animation: none !important; opacity: 1; visibility: visible; }
+  .zr-intro-exit { transition: none !important; }
+}

@@ -35,6 +35,7 @@ import ScrollReveal from '@/components/ScrollReveal';
 import TemplatePreviewVideo from '@/components/TemplatePreviewVideo';
 import RotatingPhrase from '@/components/RotatingPhrase';
 import HeroBackgroundVideo from '@/components/HeroBackgroundVideo';
+import LogoIntro from '@/components/LogoIntro';
 import ThemeToggle from '@/components/ThemeToggle';
 
 const IDEA_CHIPS: { label: string; prompt: string }[] = [
@@ -195,6 +196,7 @@ export default function LandingPage() {
 
   return (
     <div className="glow-bg min-h-screen bg-background text-text-primary flex flex-col font-sans selection:bg-accent selection:text-white">
+      <LogoIntro />
       <JsonLd />
       <ScrollReveal />
       {/* NAV */}
