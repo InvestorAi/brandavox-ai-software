@@ -97,7 +97,9 @@ async function writePlatformFlagsKey(key: string, value: unknown): Promise<void>
     p_value: value,
   });
   if (!rpcError) return;
-  if (!isMissingRpc(rpcError)) throw new Error('credit store write failed');
+  if (!isMissingRpc(rpcError)) {
+    console.error('zreela_platform_flags_set failed, using direct upsert:', rpcError.code, rpcError.message);
+  }
   const { data } = await supabase
     .from('feature_flags')
     .select('flags')
@@ -229,7 +231,12 @@ async function rpcCreditStatus(
     p_org: organizationId,
     p_period: period,
   });
-  if (error) return isMissingRpc(error) ? 'unavailable' : null;
+  if (error) {
+    if (!isMissingRpc(error)) {
+      console.error('zreela_credit_status failed, using legacy metering:', error.code, error.message);
+    }
+    return 'unavailable';
+  }
   const row = Array.isArray(data) ? data[0] : data;
   if (!row) return null;
   return { used: poolsFrom(row.used), carried: poolsFrom(row.carried) };
@@ -335,8 +342,10 @@ export async function reserveCredits(
       };
       return { sufficient: Boolean(row?.sufficient), balance: toBalance(plan, next) };
     }
-    if (!isMissingRpc(error)) throw new Error('credit reservation failed');
-    // Migration unapplied between status and reserve: legacy path.
+    if (!isMissingRpc(error)) {
+      console.error('zreela_credit_reserve failed, using legacy metering:', error.code, error.message);
+    }
+    // Atomic RPC unavailable or erroring: legacy path below.
   }
   const balance = toBalance(plan, rec);
   const sufficient = POOL_NAMES.every((pool) => (cost[pool] ?? 0) <= balance.remaining[pool]);
@@ -383,7 +392,9 @@ export async function chargeCredits(
         updatedAt: new Date().toISOString(),
       });
     }
-    if (!isMissingRpc(error)) throw new Error('credit charge failed');
+    if (!isMissingRpc(error)) {
+      console.error('zreela_credit_reserve (charge) failed, using legacy metering:', error.code, error.message);
+    }
   }
   rec.used = {
     text: rec.used.text + (cost.text ?? 0),
@@ -468,7 +479,9 @@ export async function checkRateLimit(
       retryAfterSeconds: Number(row?.retry_after_seconds) || 60,
     };
   }
-  if (!isMissingRpc(error)) throw new Error('rate limit check failed');
+  if (!isMissingRpc(error)) {
+    console.error('zreela_rate_hit failed, using legacy rate limiting:', error.code, error.message);
+  }
   const now = Date.now();
   const flags = await readPlatformFlags();
   const doc: RateDoc = { ...((flags[RATE_KEY] as RateDoc) ?? {}) };
@@ -647,7 +660,9 @@ export async function reserveFreeImageCap(
       ? { allowed: true, reserved: true }
       : { allowed: false, reserved: false, message: FREE_IMAGE_PAUSED_MESSAGE };
   }
-  if (!isMissingRpc(error)) throw new Error('free generation cap check failed');
+  if (!isMissingRpc(error)) {
+    console.error('zreela_free_cap_reserve failed, using legacy cap:', error.code, error.message);
+  }
   // Legacy fallback: check and record in one document write.
   const doc = await loadFreeCap();
   if (doc.used + count > cap) {
