@@ -70,7 +70,7 @@ async function sendWelcomeEmail(email: string, fullName: string) {
         'Authorization': `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        from: process.env.EMAIL_FROM || 'Brandavox <welcome@brandavox.ai>',
+        from: process.env.EMAIL_FROM || 'Brandavox <brandavoxltd@gmail.com>',
         to: [email],
         subject: 'Welcome to Brandavox AI!',
         html: `
