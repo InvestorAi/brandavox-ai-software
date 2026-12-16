@@ -48,6 +48,8 @@ export interface PlanTier {
     storyArchitect: boolean; // full script + scene breakdown generation
     storyboardImages: boolean; // per-scene image generation
     voiceStudio: boolean;
+    // No cloning backend yet (the Voice Cloning page says "coming soon"),
+    // so this is false on every plan — never sell it as included until it ships.
     voiceCloning: boolean;
     renders: boolean; // finished-video rendering/export
     translation: boolean;
@@ -110,7 +112,7 @@ export const PLANS: PlanTier[] = [
       storyArchitect: true,
       storyboardImages: true,
       voiceStudio: true,
-      voiceCloning: true,
+      voiceCloning: false,
       renders: true,
       translation: true,
       nicheLibrary: true,
@@ -130,7 +132,7 @@ export const PLANS: PlanTier[] = [
       storyArchitect: true,
       storyboardImages: true,
       voiceStudio: true,
-      voiceCloning: true,
+      voiceCloning: false,
       renders: true,
       translation: true,
       nicheLibrary: true,
@@ -150,7 +152,7 @@ export const PLANS: PlanTier[] = [
       storyArchitect: true,
       storyboardImages: true,
       voiceStudio: true,
-      voiceCloning: true,
+      voiceCloning: false,
       renders: true,
       translation: true,
       nicheLibrary: true,

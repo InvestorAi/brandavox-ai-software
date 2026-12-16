@@ -90,7 +90,7 @@ const STUDIOS = [
   {
     icon: Fingerprint,
     name: 'Voice Cloning',
-    description: 'Record your own voice once and narrate with it any time.',
+    description: 'Record or upload a voice sample now — true voice cloning is coming soon.',
     href: '/voice-cloning',
   },
   {
@@ -129,8 +129,8 @@ const CAPABILITIES = [
   {
     icon: ImageIcon,
     title: 'Pictures and a voice for every scene',
-    body: 'Each scene gets its own image, and the Motion Studio adds gentle image-motion over those still pictures. Pick a voice for the narration, or clone your own, and hear the whole story read the way you wrote it.',
-    points: ['One image per scene, in a consistent style', 'Image-motion over stills in limited mode', 'Stock voices, or your own cloned voice'],
+    body: 'Each scene gets its own image, and the Motion Studio adds gentle image-motion over those still pictures. Pick a voice for the narration and hear the whole story read the way you wrote it.',
+    points: ['One image per scene, in a consistent style', 'Image-motion over stills in limited mode', 'Server voices for narration; voice cloning coming soon'],
   },
   {
     icon: Film,
@@ -151,7 +151,7 @@ const STEPS = [
   },
   {
     title: 'Storyboard & voice',
-    body: 'Generate an image for each scene, add motion, and choose or clone the voice that tells the story.',
+    body: 'Generate an image for each scene, add motion, and choose the voice that tells the story.',
   },
   {
     title: 'Render & publish',
@@ -170,7 +170,7 @@ const FAQS = [
   },
   {
     q: 'Do I need a camera or a studio?',
-    a: 'No. The videos are built from your script, generated scene images with motion, and a voiceover. You never need to appear on camera — that is the point. If you want your own voice on the narration, you can record a short sample and clone it.',
+    a: 'No. The videos are built from your script, generated scene images with motion, and a voiceover. You never need to appear on camera — that is the point. Voice cloning is coming soon; today the narration uses Zreela server voices, and you can record a voice sample ready for when cloning lands.',
   },
   {
     q: 'How do credits work?',

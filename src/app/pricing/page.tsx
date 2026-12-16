@@ -26,15 +26,18 @@ import { PLANS, formatNgn, type PlanTier } from '@/config/pricing';
 import ScrollReveal from '@/components/ScrollReveal';
 import ThemeToggle from '@/components/ThemeToggle';
 
-const FEATURE_ROWS: { key: keyof PlanTier['features']; label: string }[] = [
-  { key: 'storyArchitect', label: 'Story scripts & scene breakdowns' },
-  { key: 'storyboardImages', label: 'Storyboard images' },
-  { key: 'voiceStudio', label: 'Voice Studio narration' },
-  { key: 'voiceCloning', label: 'Voice cloning' },
-  { key: 'renders', label: 'Finished video renders' },
-  { key: 'translation', label: 'Script translation' },
-  { key: 'nicheLibrary', label: 'Niche & template library' },
-  { key: 'noWatermark', label: 'No watermark on images & videos' },
+// Excluded features carry an honest negative label, not just an ✕ icon —
+// the words alone must never read as included (Free is watermarked, and
+// voice cloning has no backend yet on any plan).
+const FEATURE_ROWS: { key: keyof PlanTier['features']; label: string; excludedLabel: string }[] = [
+  { key: 'storyArchitect', label: 'Story scripts & scene breakdowns', excludedLabel: 'Story scripts & scene breakdowns — not included' },
+  { key: 'storyboardImages', label: 'Storyboard images', excludedLabel: 'Storyboard images — not included' },
+  { key: 'voiceStudio', label: 'Voice Studio narration', excludedLabel: 'Voice Studio narration — not included' },
+  { key: 'voiceCloning', label: 'Voice cloning', excludedLabel: 'Voice cloning — coming soon, not included yet' },
+  { key: 'renders', label: 'Finished video renders', excludedLabel: 'Finished video renders — not included' },
+  { key: 'translation', label: 'Script translation', excludedLabel: 'Script translation — paid plans only' },
+  { key: 'nicheLibrary', label: 'Niche & template library', excludedLabel: 'Niche & template library — not included' },
+  { key: 'noWatermark', label: 'No watermark on images & videos', excludedLabel: 'Zreela watermark on images & videos' },
 ];
 
 const formatCredits = (n: number): string =>
@@ -155,7 +158,7 @@ export default function PricingPage() {
                         <X className="w-3.5 h-3.5 text-text-muted shrink-0 mt-0.5" />
                       )}
                       <span className={included ? 'text-text-primary' : 'text-text-muted'}>
-                        {row.label}
+                        {included ? row.label : row.excludedLabel}
                       </span>
                     </li>
                   );
@@ -172,6 +175,15 @@ export default function PricingPage() {
             </div>
           ))}
         </div>
+
+        <p className="text-xs md:text-sm text-text-muted leading-relaxed max-w-3xl" data-reveal="up">
+          <span className="font-semibold text-text-primary">Where Zreela honestly is today:</span>{' '}
+          the free route runs in limited mode — generated still pictures for each
+          scene, gentle image-motion over those stills, voiceover and a finished
+          render, with the Zreela watermark and for personal use. It is not actors
+          truly moving and talking yet, and voice cloning is coming soon rather
+          than included on any plan today. Paid plans remove the watermark.
+        </p>
 
         <p className="text-xs text-text-muted leading-relaxed max-w-2xl" data-reveal="up">
           Credits are counted as you work: a finished story video of about 30

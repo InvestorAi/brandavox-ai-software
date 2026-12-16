@@ -18,7 +18,7 @@ import { TEMPLATES } from '@/lib/story/niches';
 const STUDIOS = [
   { name: 'Image', href: '/image', icon: ImageIcon, note: 'Scene art, covers and thumbnails' },
   { name: 'Voice', href: '/voice', icon: Volume2, note: 'Narration voices for your stories' },
-  { name: 'Voice Cloning', href: '/voice-cloning', icon: Mic, note: 'Narrate in your own voice' },
+  { name: 'Voice Cloning', href: '/voice-cloning', icon: Mic, note: 'Record a sample — cloning coming soon' },
   { name: 'Short Clips', href: '/short-clips', icon: Video, note: 'Short-form fast lane' },
   { name: 'Motion', href: '/motion', icon: Film, note: 'Movement and launch films' },
   { name: 'Translation', href: '/translation', icon: Languages, note: 'Your scripts in other languages' },

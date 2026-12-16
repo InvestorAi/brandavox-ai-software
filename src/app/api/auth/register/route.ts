@@ -62,7 +62,7 @@ async function sendWelcomeEmail(email: string, fullName: string) {
         'Authorization': `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
-        from: process.env.EMAIL_FROM || 'Zreela <welcome@zreela.com>',
+        from: process.env.EMAIL_FROM || 'Zreela <brandavoxltd@gmail.com>',
         to: [email],
         subject: 'Welcome to Zreela!',
         html: `

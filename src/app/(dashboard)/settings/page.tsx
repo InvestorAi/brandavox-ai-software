@@ -13,6 +13,14 @@ const FEATURE_LABELS: Record<string, string> = {
   renders: 'Finished-video renders',
   translation: 'Script translation',
   nicheLibrary: 'Niche library',
+  noWatermark: 'No watermark on images & videos',
+};
+
+// Excluded features carry an honest negative label, not just an ✕ icon.
+const EXCLUDED_LABELS: Record<string, string> = {
+  voiceCloning: 'Voice cloning — coming soon, not included yet',
+  translation: 'Script translation — paid plans only',
+  noWatermark: 'Zreela watermark on images & videos',
 };
 
 function PoolBar({ label, used, total }: { label: string; used: number; total: number }) {
@@ -87,7 +95,7 @@ export default function SettingsPage() {
                   {Object.entries(p.features).map(([key, on]) => (
                     <li key={key} className={`flex items-center gap-2 ${on ? 'text-text-primary' : 'text-text-muted/60'}`}>
                       {on ? <Check className="w-3.5 h-3.5 text-accent" /> : <X className="w-3.5 h-3.5" />}
-                      {FEATURE_LABELS[key]}
+                      {on ? FEATURE_LABELS[key] : (EXCLUDED_LABELS[key] ?? `${FEATURE_LABELS[key]} — not included`)}
                     </li>
                   ))}
                 </ul>

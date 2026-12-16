@@ -27,14 +27,18 @@ import { PLANS, formatNgn, type PlanId, type PlanTier } from '@/config/pricing';
 // Plan cards on step 3 render PLANS from src/config/pricing.ts — the
 // same single source the public /pricing page uses, so the ladder a
 // person picks at registration is the ladder that meters their account.
-const FEATURE_ROWS: { key: keyof PlanTier['features']; label: string }[] = [
-  { key: 'storyArchitect', label: 'Story scripts & scene breakdowns' },
-  { key: 'storyboardImages', label: 'Storyboard images' },
-  { key: 'voiceStudio', label: 'Voice Studio narration' },
-  { key: 'voiceCloning', label: 'Voice cloning' },
-  { key: 'renders', label: 'Finished video renders' },
-  { key: 'translation', label: 'Script translation' },
-  { key: 'nicheLibrary', label: 'Niche & template library' },
+// Excluded features carry an honest negative label, not just an ✕ icon —
+// the words alone must never read as included (Free is watermarked, and
+// voice cloning has no backend yet on any plan).
+const FEATURE_ROWS: { key: keyof PlanTier['features']; label: string; excludedLabel: string }[] = [
+  { key: 'storyArchitect', label: 'Story scripts & scene breakdowns', excludedLabel: 'Story scripts & scene breakdowns — not included' },
+  { key: 'storyboardImages', label: 'Storyboard images', excludedLabel: 'Storyboard images — not included' },
+  { key: 'voiceStudio', label: 'Voice Studio narration', excludedLabel: 'Voice Studio narration — not included' },
+  { key: 'voiceCloning', label: 'Voice cloning', excludedLabel: 'Voice cloning — coming soon, not included yet' },
+  { key: 'renders', label: 'Finished video renders', excludedLabel: 'Finished video renders — not included' },
+  { key: 'translation', label: 'Script translation', excludedLabel: 'Script translation — paid plans only' },
+  { key: 'nicheLibrary', label: 'Niche & template library', excludedLabel: 'Niche & template library — not included' },
+  { key: 'noWatermark', label: 'No watermark on images & videos', excludedLabel: 'Zreela watermark on images & videos' },
 ];
 
 const PLAN_IDS: PlanId[] = ['free', 'starter', 'creator', 'studio', 'agency'];
@@ -515,7 +519,7 @@ export default function RegisterPage() {
                             <X className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                           )}
                           <span className={plan.features[row.key] ? 'text-text-primary' : ''}>
-                            {row.label}
+                            {plan.features[row.key] ? row.label : row.excludedLabel}
                           </span>
                         </li>
                       ))}

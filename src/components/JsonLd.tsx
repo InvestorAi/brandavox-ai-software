@@ -18,7 +18,7 @@ export default function JsonLd() {
           'Story planning and full script writing with scene breakdowns',
           'Storyboard image creation, one image per scene',
           'Image motion and scene timing for story videos',
-          'Voiceover narration, including voice cloning',
+          'Voiceover narration with server voices',
           'Timeline assembly and finished video export (MP4)',
           'Script translation for rendering the same story in another language',
           'Story templates and a niche library for faceless channels',
