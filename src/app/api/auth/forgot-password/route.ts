@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
 
     if (!result.success) {
       return NextResponse.json(
-        { success: false, data: null, error: result.error.errors[0].message },
+        { success: false, data: null, error: result.error.issues[0].message },
         { status: 400 }
       );
     }
