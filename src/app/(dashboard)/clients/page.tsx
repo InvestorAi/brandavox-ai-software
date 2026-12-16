@@ -45,6 +45,7 @@ const clientSchema = z.object({
 });
 
 type ClientFormValues = z.infer<typeof clientSchema>;
+type ClientFormInput = z.input<typeof clientSchema>;
 
 export default function ClientsPage() {
   const [clients, setClients] = useState<Client[]>([]);
@@ -60,7 +61,7 @@ export default function ClientsPage() {
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<ClientFormValues>({
+  } = useForm<ClientFormInput, unknown, ClientFormValues>({
     resolver: zodResolver(clientSchema),
     defaultValues: {
       name: '',
