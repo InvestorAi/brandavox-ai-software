@@ -117,6 +117,10 @@ export class GroqProvider implements AIProvider {
           ],
           response_format: { type: 'json_object' },
           temperature: 0.7,
+          // Dialogue scripts (cast + 6-8 scenes) are long; without an
+          // explicit ceiling the provider truncates the JSON and every
+          // dialogue create fails validation (2026-12-16).
+          max_tokens: 8000,
         }),
       });
       const json: any = await res.json().catch(() => undefined);

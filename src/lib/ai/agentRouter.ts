@@ -195,6 +195,84 @@ export const storyAgentSchema = z.object({
   editingDirections: z.string().max(2000),
 });
 
+
+// Models regularly overshoot the story schema's length caps and use
+// near-miss enum values ("young adult", "middle-aged", "zoom_in").
+// Dialogue scripts hit this far more than narration ones, which made
+// every dialogue create fail validation while narration succeeded
+// (2026-12-16). Normalise the obvious near-misses before validating;
+// genuinely missing structure still fails and triggers the retry.
+type Loose = Record<string, unknown>;
+const asLoose = (v: unknown): Loose =>
+  v && typeof v === 'object' ? (v as Loose) : {};
+
+function normalizeStoryOutput(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object') return raw;
+  const clip = (v: unknown, max: number) =>
+    typeof v === 'string' ? v.slice(0, max) : v;
+  const age = (v: unknown) => {
+    const a = String(v ?? '').toLowerCase();
+    if (a.includes('child') || a.includes('kid') || a.includes('teen')) return 'child';
+    if (a.includes('elder') || a.includes('old') || a.includes('senior')) return 'elder';
+    if (a.includes('young') || a.includes('youth')) return 'young';
+    return 'adult';
+  };
+  const motion = (v: unknown) => {
+    const m = String(v ?? '').toLowerCase().replace(/[ _]/g, '-');
+    return ['zoom-in', 'zoom-out', 'pan-left', 'pan-right', 'static'].includes(m)
+      ? m
+      : 'static';
+  };
+  const out: Loose = { ...(raw as Loose) };
+  out.title = clip(out.title, 200);
+  out.hook = clip(out.hook, 1000);
+  out.logline = clip(out.logline, 1000);
+  out.music = clip(out.music, 500);
+  out.cta = clip(out.cta, 500);
+  out.editingDirections = clip(out.editingDirections, 2000);
+  if (Array.isArray(out.characters)) {
+    out.characters = out.characters.slice(0, 20).map((entry: unknown) => {
+      const c = asLoose(entry);
+      const voice = asLoose(c.voice);
+      return {
+        name: clip(c.name, 80),
+        voice: {
+          gender: String(voice.gender ?? '').toLowerCase().startsWith('f')
+            ? 'female'
+            : 'male',
+          age: age(voice.age),
+          region: clip(voice.region ?? 'Nigerian', 80),
+        },
+      };
+    });
+  }
+  if (Array.isArray(out.scenes)) {
+    out.scenes = out.scenes.slice(0, 60).map((entry: unknown, i: number) => {
+      const sc = asLoose(entry);
+      return {
+        ...sc,
+        sceneNumber: Number(sc.sceneNumber) || i + 1,
+        act: [1, 2, 3].includes(Number(sc.act)) ? Number(sc.act) : 1,
+        visual: clip(sc.visual, 1000),
+        imagePrompt: clip(sc.imagePrompt, 1000),
+        voiceover: clip(sc.voiceover, 2000),
+        caption: clip(sc.caption, 500),
+        duration: Math.min(30, Math.max(1, Number(sc.duration) || 8)),
+        motion: motion(sc.motion),
+        ...(Array.isArray(sc.dialogue)
+          ? {
+              dialogue: sc.dialogue.slice(0, 40).map((line: unknown) => {
+                const d = asLoose(line);
+                return { speaker: clip(d.speaker, 80), text: clip(d.text, 1000) };
+              }),
+            }
+          : {}),
+      };
+    });
+  }
+  return out;
+}
+
 const agentSchemas: Record<AgentType, z.ZodSchema<any>> = {
   brand: brandAgentSchema,
   copy: copyAgentSchema,
@@ -319,6 +397,7 @@ export async function runAgent<T>({
         continue;
       }
 
+      if (agent === 'story') parsedData = normalizeStoryOutput(parsedData);
       if (schema) {
         const validationResult = schema.safeParse(parsedData);
         if (!validationResult.success) {
