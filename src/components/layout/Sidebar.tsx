@@ -66,6 +66,7 @@ const SECTIONS: NavSection[] = [
       { name: 'Dashboard', href: '/overview', icon: LayoutDashboard },
       { name: 'Story Studio', href: '/story', icon: Clapperboard },
       { name: 'Long-Form Drama', href: '/longform', icon: Clapperboard },
+      { name: 'Story Flow', href: '/workflow', icon: Film },
       { name: 'Projects', href: '/projects', icon: ListTodo },
     ],
   },
