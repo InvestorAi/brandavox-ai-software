@@ -79,8 +79,8 @@ export default function LoginPage() {
         
         {/* Top Header */}
         <div className="relative flex items-center gap-3">
-          <span className="logo-chip logo-chip-lg">
-            <img src="/brand/zreela-lockup.png" alt="Zreela — Write. Create. Post." className="logo-animated w-72 max-w-full h-auto" />
+          <span className="logo-chip">
+            <img src="/brand/zreela-lockup-plain.png" alt="Zreela" className="logo-animated h-10 w-auto" />
           </span>
         </div>
 

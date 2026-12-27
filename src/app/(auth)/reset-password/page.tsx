@@ -100,8 +100,8 @@ export default function ResetPasswordPage() {
         <div className="absolute inset-0 opacity-10 bg-[linear-gradient(to_right,rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.05)_1px,transparent_1px)] bg-[size:24px_24px]" />
 
         <div className="relative flex items-center gap-3">
-          <span className="logo-chip logo-chip-lg">
-            <img src="/brand/zreela-lockup.png" alt="Zreela — Write. Create. Post." className="logo-animated w-72 max-w-full h-auto" />
+          <span className="logo-chip">
+            <img src="/brand/zreela-lockup-plain.png" alt="Zreela" className="logo-animated h-10 w-auto" />
           </span>
         </div>
 
