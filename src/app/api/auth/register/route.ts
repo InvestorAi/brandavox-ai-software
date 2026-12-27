@@ -43,8 +43,15 @@ const DISPOSABLE_DOMAINS = [
 
 async function sendWelcomeEmail(email: string, fullName: string) {
   try {
-    const apiKey = process.env.RESEND_API_KEY;
-    if (!apiKey || apiKey.includes('your-')) {
+    // Primary route: Strasend, the owner's own email platform (owner
+    // direction 2026-12-27: product emails should be from Strasend).
+    // Sender is Zreela's platform identity on Strasend's verified
+    // sending domain; auth mail already reaches Strasend through the
+    // Supabase Send Email hook. Resend stays only as a legacy fallback
+    // when no Strasend key is configured.
+    const strasendKey = (process.env.STRASEND_API_KEY || '').trim();
+    const resendKey = process.env.RESEND_API_KEY;
+    if (!strasendKey && (!resendKey || resendKey.includes('your-'))) {
       // Mail provider not configured — registration still succeeds;
       // the welcome email is simply skipped.
       return;
@@ -55,17 +62,8 @@ async function sendWelcomeEmail(email: string, fullName: string) {
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
-    const response = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        from: process.env.EMAIL_FROM || 'Zreela <brandavoxltd@gmail.com>',
-        to: [email],
-        subject: 'Welcome to Zreela!',
-        html: `
+    const subject = 'Welcome to Zreela!';
+    const html = `
           <div style="font-family: sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #eaeaea; border-radius: 5px;">
             <div style="padding: 20px; color: #333; line-height: 1.6;">
               <h2 style="font-size: 20px; font-weight: bold; margin-top: 0; color: #111;">Hello ${firstName},</h2>
@@ -77,9 +75,39 @@ async function sendWelcomeEmail(email: string, fullName: string) {
               </p>
             </div>
           </div>
-        `,
-      }),
-    });
+        `;
+    const text = `Hello ${firstName}, welcome to Zreela — the studio where stories become films. Your workspace is ready. We are glad to have you.`;
+    const response = strasendKey
+      ? await fetch(
+          `${(process.env.STRASEND_API_URL || 'https://strasend.onrender.com').replace(/\/+$/, '')}/send`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Api-Key': strasendKey,
+            },
+            body: JSON.stringify({
+              from: `Zreela <${process.env.STRASEND_FROM_EMAIL || 'zreela@strasend.brandavox.com'}>`,
+              to: email,
+              subject,
+              html,
+              text,
+            }),
+          },
+        )
+      : await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${resendKey}`,
+          },
+          body: JSON.stringify({
+            from: process.env.EMAIL_FROM || 'Zreela <brandavoxltd@gmail.com>',
+            to: [email],
+            subject,
+            html,
+          }),
+        });
 
     if (!response.ok) {
       console.error('Welcome email could not be sent (provider error).');
