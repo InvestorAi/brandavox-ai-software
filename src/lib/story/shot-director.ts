@@ -9,7 +9,7 @@
 // (name the shot, set lens, height and distance, then move once);
 // every preset, wording and wireframe below is written by Brandavox.
 
-export interface ShotPreset {
+export interface CameraMovePreset {
   id: string;
   name: string;
   /** Plain meaning a lay person can understand. */
@@ -33,7 +33,7 @@ export interface ShotPreset {
   };
 }
 
-export const SHOT_PRESETS: ShotPreset[] = [
+export const CAMERA_MOVES: CameraMovePreset[] = [
   {
     id: 'rack-focus',
     name: 'Rack Focus',
@@ -146,7 +146,7 @@ export const SHOT_PRESETS: ShotPreset[] = [
   },
 ];
 
-export interface CameraMovePreset {
+export interface ShotPreset {
   id: string;
   name: string;
   meaning: string;
@@ -154,7 +154,7 @@ export interface CameraMovePreset {
   prompt: string;
 }
 
-export const CAMERA_MOVES: CameraMovePreset[] = [
+export const SHOT_PRESETS: ShotPreset[] = [
   { id: 'overhead', name: 'Overhead', meaning: 'The camera is above, looking down at the scene.', when: 'When the layout of a table, desk or room must be clear.', prompt: 'overhead camera angle looking down' },
   { id: 'dutch', name: 'Dutch', meaning: 'The camera is tilted to one side, so the picture leans.', when: 'When something feels wrong, tense or unsettled.', prompt: 'dutch angle, camera tilted for tension' },
   { id: 'pov', name: 'POV', meaning: 'We see through the person\'s own eyes, as if we are them.', when: 'When the viewer must feel the moment first-hand.', prompt: 'point of view shot through the subject eyes' },
@@ -168,11 +168,11 @@ export const CAMERA_MOVES: CameraMovePreset[] = [
 ];
 
 export function findShot(id: string): ShotPreset {
-  return SHOT_PRESETS.find((s) => s.id === id) ?? SHOT_PRESETS[0];
+  return SHOT_PRESETS.find((s) => s.id === id) ?? SHOT_PRESETS.find((s) => s.id === 'medium') ?? SHOT_PRESETS[0];
 }
 
 export function findMove(id: string): CameraMovePreset {
-  return CAMERA_MOVES.find((m) => m.id === id) ?? CAMERA_MOVES[9];
+  return CAMERA_MOVES.find((m) => m.id === id) ?? CAMERA_MOVES.find((m) => m.id === 'push-in') ?? CAMERA_MOVES[0];
 }
 
 /**
@@ -209,8 +209,8 @@ export function buildDirectedPrompt(input: {
     character,
     action ? `one action only: ${action}` : '',
     `${shot.name} shot: ${shot.prompt}`,
-    `lens ${shot.lens}, camera height ${shot.height.toLowerCase()}, distance ${shot.distance.toLowerCase()}`,
-    `one camera move only: ${move.prompt}`,
+    `one camera move only: ${move.name.toLowerCase()} — ${move.prompt}`,
+    `lens ${move.lens}, camera height ${move.height.toLowerCase()}, distance ${move.distance.toLowerCase()}`,
     frame,
     'photorealistic, natural light, one subject, one action, one camera move',
   ].filter(Boolean).join(', ') + '.';

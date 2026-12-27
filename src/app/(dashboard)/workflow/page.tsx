@@ -20,8 +20,8 @@ function download(name: string, content: string, type: string) {
 function stamp(s: number) { const m = Math.floor(s / 60), sec = Math.floor(s % 60), ms = Math.round((s % 1) * 1000); return `00:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')},${String(ms).padStart(3,'0')}`; }
 
 /** Simple wireframe sketch of where the camera and subject sit. */
-function ShotWireframe({ shotId }: { shotId: string }) {
-  const shot = findShot(shotId);
+function ShotWireframe({ moveId }: { moveId: string }) {
+  const shot = findMove(moveId);
   const w = shot.wire;
   const cx = w.subject.x + w.subject.w / 2;
   const cy = w.subject.y + w.subject.h / 2;
@@ -52,8 +52,8 @@ export default function WorkflowPage() {
   const [ageStyle, setAgeStyle] = useState('elder');
   const [aspect, setAspect] = useState<'9:16' | '16:9'>('9:16');
   // Shot Director: exactly one shot, one action, one camera move.
-  const [shotId, setShotId] = useState('push-in');
-  const [moveId, setMoveId] = useState('medium');
+  const [shotId, setShotId] = useState('medium');
+  const [moveId, setMoveId] = useState('push-in');
   const [action, setAction] = useState<string>(TEMPLATES.wisdom.action);
   const [copied, setCopied] = useState(false);
   // Generate Voice: existing Zreela voice engine, honest cost shown.
@@ -83,9 +83,9 @@ export default function WorkflowPage() {
     format: 'brandavox.storyflow.v1', title, story, voiceId, ageStyle, characterPrompt: character, aspect, captions,
     shotDirector: {
       rule: 'One shot, one action, one camera move per scene.',
-      shot: { id: shot.id, name: shot.name, lens: shot.lens, height: shot.height, distance: shot.distance },
+      shot: { id: shot.id, name: shot.name },
       action: action.trim(),
-      cameraMove: { id: move.id, name: move.name },
+      cameraMove: { id: move.id, name: move.name, lens: move.lens, height: move.height, distance: move.distance },
       directedPrompt,
     },
     motion: 'Image motion with camera movement. Free route does not truly lip sync or talk.',
@@ -95,10 +95,10 @@ export default function WorkflowPage() {
   const shotPlan = [
     `Shot plan: ${title}`, '',
     'Rule: one shot, one action, one camera move per scene.', '',
-    `Shot: ${shot.name}`, `Meaning: ${shot.meaning}`, `Lens: ${shot.lens}`,
-    `Camera height: ${shot.height}`, `Distance: ${shot.distance}`, '',
+    `Shot: ${shot.name}`, `Meaning: ${shot.meaning}`, `Use when: ${shot.when}`, '',
     `One action: ${action.trim()}`, '',
-    `Camera move: ${move.name}`, `Meaning: ${move.meaning}`, `Use when: ${move.when}`, '',
+    `Camera move: ${move.name}`, `Meaning: ${move.meaning}`, `Use when: ${move.when}`,
+    `Lens: ${move.lens}`, `Camera height: ${move.height}`, `Distance: ${move.distance}`, '',
     'Directed prompt:', directedPrompt, '',
   ].join('\n');
   const input = 'w-full px-3 py-2 bg-background border border-border-custom text-text-primary rounded-sm focus:outline-none focus:border-accent';
@@ -213,16 +213,7 @@ export default function WorkflowPage() {
               <button key={s.id} role="radio" aria-checked={shotId === s.id} onClick={() => setShotId(s.id)} className={pickBtn(shotId === s.id)}>{s.name}</button>
             ))}
           </div>
-          <div className="grid sm:grid-cols-[auto_1fr] gap-4 mt-3 items-start">
-            <ShotWireframe shotId={shotId} />
-            <div className="space-y-1.5 text-text-muted leading-relaxed">
-              <p><span className="font-semibold text-text-primary">{shot.name}.</span> {shot.meaning}</p>
-              <p><span className="font-semibold text-text-primary">Use it when:</span> {shot.when}</p>
-              <p><span className="font-semibold text-text-primary">Lens:</span> {shot.lens}</p>
-              <p><span className="font-semibold text-text-primary">Camera height:</span> {shot.height}</p>
-              <p><span className="font-semibold text-text-primary">Distance:</span> {shot.distance}</p>
-            </div>
-          </div>
+          <p className="text-text-muted mt-2 leading-relaxed"><span className="font-semibold text-text-primary">{shot.name}.</span> {shot.meaning} <span className="font-semibold text-text-primary">Use it when:</span> {shot.when}</p>
         </div>
 
         <div>
@@ -242,7 +233,16 @@ export default function WorkflowPage() {
               <button key={m.id} role="radio" aria-checked={moveId === m.id} onClick={() => setMoveId(m.id)} className={pickBtn(moveId === m.id)}>{m.name}</button>
             ))}
           </div>
-          <p className="text-text-muted mt-2 leading-relaxed"><span className="font-semibold text-text-primary">{move.name}.</span> {move.meaning} <span className="font-semibold text-text-primary">Use it when:</span> {move.when}</p>
+          <div className="grid sm:grid-cols-[auto_1fr] gap-4 mt-3 items-start">
+            <ShotWireframe moveId={moveId} />
+            <div className="space-y-1.5 text-text-muted leading-relaxed">
+              <p><span className="font-semibold text-text-primary">{move.name}.</span> {move.meaning}</p>
+              <p><span className="font-semibold text-text-primary">Use it when:</span> {move.when}</p>
+              <p><span className="font-semibold text-text-primary">Lens:</span> {move.lens}</p>
+              <p><span className="font-semibold text-text-primary">Camera height:</span> {move.height}</p>
+              <p><span className="font-semibold text-text-primary">Distance:</span> {move.distance}</p>
+            </div>
+          </div>
         </div>
 
         <div className="bg-background border border-border-custom rounded-sm p-3 space-y-2">
