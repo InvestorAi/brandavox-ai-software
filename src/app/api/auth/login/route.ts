@@ -8,6 +8,12 @@ import {
   needsPasswordRehash,
   verifyPassword,
 } from '@/lib/security/password';
+import {
+  PASSWORD_RESET_GUIDANCE,
+  PASSWORD_RESET_REQUIRED_CODE,
+  isMysqlResetRequired,
+  isPasswordResetRequired,
+} from '@/lib/security/password-reset';
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -23,6 +29,19 @@ const invalidCredentials = () =>
   NextResponse.json(
     { success: false, data: null, error: 'Invalid email or password' },
     { status: 401 }
+  );
+
+// Shown only after the presented password has been verified, so it
+// reveals nothing to anyone who does not already hold the password.
+const resetRequired = () =>
+  NextResponse.json(
+    {
+      success: false,
+      data: null,
+      code: PASSWORD_RESET_REQUIRED_CODE,
+      error: PASSWORD_RESET_GUIDANCE,
+    },
+    { status: 403 }
   );
 
 const unavailable = () =>
@@ -50,6 +69,10 @@ export async function POST(request: NextRequest) {
         const matches = await verifyPassword(password, stored);
         if (!user || !matches) {
           return invalidCredentials();
+        }
+
+        if (isMysqlResetRequired(user.password_reset_required)) {
+          return resetRequired();
         }
 
         // Legacy plaintext row: upgrade to a scrypt hash now that the
@@ -101,6 +124,12 @@ export async function POST(request: NextRequest) {
         );
       }
       return invalidCredentials();
+    }
+
+    if (isPasswordResetRequired(data.user.app_metadata)) {
+      // Do not leave a live session behind for a flagged account.
+      await supabase.auth.signOut();
+      return resetRequired();
     }
 
     return NextResponse.json({

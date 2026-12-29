@@ -75,6 +75,7 @@ export async function initMysqlTables() {
         \`password\` VARCHAR(255) NOT NULL,
         \`full_name\` VARCHAR(255) NOT NULL,
         \`role\` VARCHAR(50) NOT NULL DEFAULT 'member',
+        \`password_reset_required\` TINYINT(1) NOT NULL DEFAULT 0,
         \`organization_id\` VARCHAR(100) NOT NULL,
         \`created_at\` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         \`updated_at\` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -82,6 +83,18 @@ export async function initMysqlTables() {
         CONSTRAINT \`fk_users_organization\` FOREIGN KEY (\`organization_id\`) REFERENCES \`organizations\` (\`id\`) ON DELETE CASCADE
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
     `);
+
+    // Existing installs predate the force-reset flag; add it once.
+    const [cols]: any = await connection.execute(
+      `SELECT COUNT(*) AS n FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users'
+         AND COLUMN_NAME = 'password_reset_required'`
+    );
+    if (!cols?.[0]?.n) {
+      await connection.execute(
+        'ALTER TABLE `users` ADD COLUMN `password_reset_required` TINYINT(1) NOT NULL DEFAULT 0'
+      );
+    }
 
     console.log('[MySQL Backend] Tables initialized successfully.');
   } catch (err: any) {
@@ -144,12 +157,27 @@ export async function verifyUserInMysql(email: string): Promise<any | null> {
   if (!isMysqlConfigured()) return null;
 
   const connection = getMysqlConnection();
-  const [rows]: any = await connection.execute(
-    `SELECT u.id, u.email, u.password, u.full_name, u.role, u.organization_id
-     FROM \`users\` u
-     WHERE u.email = ?`,
-    [email]
-  );
+  let rows: any;
+  try {
+    [rows] = await connection.execute(
+      `SELECT u.id, u.email, u.password, u.full_name, u.role, u.organization_id,
+              u.password_reset_required
+       FROM \`users\` u
+       WHERE u.email = ?`,
+      [email]
+    );
+  } catch (err: any) {
+    // Database not yet migrated (flag column missing): read without
+    // it and report no forced reset until initMysqlTables runs.
+    if (err?.code !== 'ER_BAD_FIELD_ERROR') throw err;
+    [rows] = await connection.execute(
+      `SELECT u.id, u.email, u.password, u.full_name, u.role, u.organization_id,
+              0 AS password_reset_required
+       FROM \`users\` u
+       WHERE u.email = ?`,
+      [email]
+    );
+  }
 
   if (rows && rows.length > 0) {
     return rows[0]; // Returns user profile including password hash
@@ -158,6 +186,8 @@ export async function verifyUserInMysql(email: string): Promise<any | null> {
 }
 
 // Replace a user's stored password value (legacy plaintext rehash).
+// A rehash proves the same password again, so it does not clear a
+// forced reset; only an owner-chosen new password does that.
 export async function updateUserPasswordHash(userId: string, passwordHash: string): Promise<void> {
   if (!isMysqlConfigured()) return;
 
@@ -165,5 +195,21 @@ export async function updateUserPasswordHash(userId: string, passwordHash: strin
   await connection.execute(
     `UPDATE \`users\` SET password = ? WHERE id = ?`,
     [passwordHash, userId]
+  );
+}
+
+// Set or clear the force-password-reset flag for one account.
+// Owner/operator use only (see scripts/force-password-reset.mjs and
+// docs/SECURITY-BRANCH-AND-RESET.md); never call from a public route.
+export async function setPasswordResetRequired(
+  userId: string,
+  required: boolean
+): Promise<void> {
+  if (!isMysqlConfigured()) return;
+  await initMysqlTables();
+  const connection = getMysqlConnection();
+  await connection.execute(
+    `UPDATE \`users\` SET password_reset_required = ? WHERE id = ?`,
+    [required ? 1 : 0, userId]
   );
 }

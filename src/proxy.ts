@@ -1,9 +1,14 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { hardenCookieOptions } from '@/lib/supabase/cookie-options';
+import {
+  PASSWORD_RESET_GUIDANCE,
+  PASSWORD_RESET_REQUIRED_CODE,
+  isPasswordResetRequired,
+} from '@/lib/security/password-reset';
 
 // Public pages list
-const PUBLIC_PAGES = ['/', '/login', '/register', '/privacy', '/terms', '/about', '/return-policy'];
+const PUBLIC_PAGES = ['/', '/login', '/register', '/privacy', '/terms', '/about', '/return-policy', '/forgot-password', '/reset-password'];
 // Auth endpoints stay reachable when the account backend is
 // unconfigured so they can return their own neutral 503 (and so a
 // MySQL-only deployment can still verify credentials). Every other
@@ -13,6 +18,7 @@ const PUBLIC_API_ROUTES = [
   '/api/auth/register',
   '/api/auth/callback',
   '/api/auth/logout',
+  '/api/auth/forgot-password',
 ];
 
 const isSupabaseConfigured = () => {
@@ -186,6 +192,44 @@ export async function updateSession(request: NextRequest) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
+
+  // 1b. A flagged account must set a new password before anything
+  // else, however its session was obtained (existing session, OAuth
+  // callback or recovery link). Only the reset pages and the reset
+  // endpoints stay reachable; other APIs refuse and protected or
+  // auth pages go to /reset-password. Public pages stay public.
+  if (user && isPasswordResetRequired(user.app_metadata) && !isStaticFile) {
+    const allowedApis = [
+      '/api/auth/complete-password-reset',
+      '/api/auth/forgot-password',
+      '/api/auth/callback',
+      '/api/auth/logout',
+    ];
+    if (isApiRoute && !allowedApis.includes(pathname)) {
+      return withCsp(
+        new NextResponse(
+          JSON.stringify({
+            success: false,
+            data: null,
+            code: PASSWORD_RESET_REQUIRED_CODE,
+            error: PASSWORD_RESET_GUIDANCE,
+          }),
+          { status: 403, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+    }
+    if (
+      !isApiRoute &&
+      pathname !== '/reset-password' &&
+      pathname !== '/forgot-password' &&
+      (!isPublicPage || pathname === '/login' || pathname === '/register')
+    ) {
+      const url = request.nextUrl.clone();
+      url.pathname = '/reset-password';
+      url.search = '';
+      return withCsp(NextResponse.redirect(url));
+    }
+  }
 
   // 2. Protect non-public pages (Default Deny)
   if (!isApiRoute && !isStaticFile && !isPublicPage && !user) {
