@@ -158,7 +158,7 @@ export default function LandingPage() {
         "1 Active Brand Workspace",
         "5 CRM Clients Command",
         "500 AI Generations / mo",
-        "Local MockDB Operations",
+        "Local Workspace Operations",
         "Core Analytics Reports"
       ],
       cta: "Launch Console",
@@ -174,7 +174,7 @@ export default function LandingPage() {
         "10 Active Brand Workspaces",
         "50 CRM Clients Command",
         "5,000 AI Generations / mo",
-        "Supabase Secure RLS",
+        "Secure Workspace Access Control",
         "CRM & Recovery Agents",
         "Team Collaboration Hub"
       ],
