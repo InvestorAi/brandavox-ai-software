@@ -137,25 +137,33 @@ export async function saveUserToMysql(userProfile: {
   }
 }
 
-// Verify credentials on login
+// Verify credentials on login. Throws on database failure so callers
+// can fail closed with a neutral unavailable response instead of
+// treating an outage as "user not found".
 export async function verifyUserInMysql(email: string): Promise<any | null> {
   if (!isMysqlConfigured()) return null;
 
-  try {
-    const connection = getMysqlConnection();
-    const [rows]: any = await connection.execute(
-      `SELECT u.id, u.email, u.password, u.full_name, u.role, u.organization_id 
-       FROM \`users\` u 
-       WHERE u.email = ?`,
-      [email]
-    );
+  const connection = getMysqlConnection();
+  const [rows]: any = await connection.execute(
+    `SELECT u.id, u.email, u.password, u.full_name, u.role, u.organization_id
+     FROM \`users\` u
+     WHERE u.email = ?`,
+    [email]
+  );
 
-    if (rows && rows.length > 0) {
-      return rows[0]; // Returns user profile including password hash
-    }
-    return null;
-  } catch (err: any) {
-    console.error('[MySQL Backend] Failed to query user credentials:', err.message);
-    return null;
+  if (rows && rows.length > 0) {
+    return rows[0]; // Returns user profile including password hash
   }
+  return null;
+}
+
+// Replace a user's stored password value (legacy plaintext rehash).
+export async function updateUserPasswordHash(userId: string, passwordHash: string): Promise<void> {
+  if (!isMysqlConfigured()) return;
+
+  const connection = getMysqlConnection();
+  await connection.execute(
+    `UPDATE \`users\` SET password = ? WHERE id = ?`,
+    [passwordHash, userId]
+  );
 }

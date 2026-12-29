@@ -4,6 +4,7 @@ import { createServiceClient } from '@/lib/supabase/service';
 import { z } from 'zod';
 import { readMockDb, writeMockDb } from '@/lib/utils/mockDb';
 import { isMysqlConfigured, initMysqlTables, saveUserToMysql, verifyUserInMysql } from '@/lib/db/mysql';
+import { hashPassword } from '@/lib/security/password';
 
 const registerSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -55,6 +56,15 @@ function syncUserToEmailMarketing(email: string, fullName: string) {
   }
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 async function sendWelcomeEmail(email: string, fullName: string) {
   try {
     const apiKey = process.env.RESEND_API_KEY;
@@ -79,7 +89,7 @@ async function sendWelcomeEmail(email: string, fullName: string) {
               BRANDAVOX AI
             </div>
             <div style="padding: 20px; color: #333; line-height: 1.6;">
-              <h2 style="font-size: 20px; font-weight: bold; margin-top: 0; color: #111;">Hello ${fullName},</h2>
+              <h2 style="font-size: 20px; font-weight: bold; margin-top: 0; color: #111;">Hello ${escapeHtml(fullName)},</h2>
               <p>Welcome to <strong>Brandavox AI</strong> — the ultimate humanoid agency operating system designed for modern creators, designers, and marketers.</p>
               <p>Your multi-tenant workspace registry has been initialized. You now have full access to our 18 autonomous command suites, including:</p>
               <ul>
@@ -162,7 +172,7 @@ export async function POST(request: NextRequest) {
         const existingUser = await verifyUserInMysql(email);
         if (existingUser) {
           return NextResponse.json(
-            { success: false, data: null, error: 'Registration rejected: Email already registered.' },
+            { success: false, data: null, error: 'Registration could not be completed. Please check your details and try again.' },
             { status: 400 }
           );
         }
@@ -174,7 +184,7 @@ export async function POST(request: NextRequest) {
         await saveUserToMysql({
           userId,
           email,
-          passwordHash: password, // Hashed locally or stored securely
+          passwordHash: await hashPassword(password),
           fullName,
           role: 'owner',
           orgId,
@@ -194,25 +204,21 @@ export async function POST(request: NextRequest) {
           },
           error: null,
         });
-      } catch (err: any) {
+      } catch (err) {
+        console.error('[Auth] MySQL registration failed:', err);
         return NextResponse.json(
-          { success: false, data: null, error: `MySQL Registry failure: ${err.message}` },
-          { status: 500 }
+          { success: false, data: null, error: 'Registration is temporarily unavailable.' },
+          { status: 503 }
         );
       }
     }
 
     if (!isSupabaseConfigured()) {
-      syncUserToEmailMarketing(email, fullName);
-      await sendWelcomeEmail(email, fullName);
-      return NextResponse.json({
-        success: true,
-        data: {
-          userId: `usr-${Math.random().toString(36).substring(2, 9)}`,
-          organizationId: 'mock-org-123',
-        },
-        error: null,
-      });
+      // Fail closed: no account backend, no registration. Never mock success.
+      return NextResponse.json(
+        { success: false, data: null, error: 'Registration is temporarily unavailable.' },
+        { status: 503 }
+      );
     }
     
     // Create organization slug (clean string for URLs)
@@ -238,11 +244,12 @@ export async function POST(request: NextRequest) {
     });
 
     if (authError) {
+      console.error('[Auth] Registration sign-up failed:', authError);
       return NextResponse.json(
         {
           success: false,
           data: null,
-          error: authError.message,
+          error: 'Registration could not be completed. Please check your details and try again.',
         },
         { status: 400 }
       );
@@ -272,11 +279,12 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (orgError) {
+      console.error('[Auth] Organization creation failed:', orgError);
       return NextResponse.json(
         {
           success: false,
           data: null,
-          error: `Organization creation failed: ${orgError.message}`,
+          error: 'Registration is temporarily unavailable.',
         },
         { status: 500 }
       );
@@ -294,11 +302,12 @@ export async function POST(request: NextRequest) {
       });
 
     if (userError) {
+      console.error('[Auth] User profile creation failed:', userError);
       return NextResponse.json(
         {
           success: false,
           data: null,
-          error: `User profile creation failed: ${userError.message}`,
+          error: 'Registration is temporarily unavailable.',
         },
         { status: 500 }
       );

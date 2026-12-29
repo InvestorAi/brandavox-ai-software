@@ -8,7 +8,6 @@ import * as z from 'zod';
 import { Mail, Lock, Loader2, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
-import MockGoogleModal from '@/components/ui/MockGoogleModal';
 
 const loginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
@@ -22,7 +21,6 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [isGoogleModalOpen, setIsGoogleModalOpen] = useState(false);
 
   const isSupabaseConfigured = () => {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -30,57 +28,30 @@ export default function LoginPage() {
   };
 
   const handleGoogleClick = async () => {
-    if (isSupabaseConfigured()) {
-      setLoading(true);
-      try {
-        const supabase = createClient();
-        await supabase.auth.signInWithOAuth({
-          provider: 'google',
-          options: {
-            redirectTo: `${window.location.origin}/api/auth/callback`,
-          },
-        });
-      } catch (err) {
-        setError('Failed to initialize Google login');
-        setLoading(false);
-      }
-    } else {
-      setIsGoogleModalOpen(true);
+    if (!isSupabaseConfigured()) {
+      setError('Google sign-in is temporarily unavailable.');
+      return;
     }
-  };
-
-  const handleGoogleSelect = async (account: { email: string; fullName: string }) => {
-    setIsGoogleModalOpen(false);
     setLoading(true);
     setError(null);
-
     try {
-      const response = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
+      const supabase = createClient();
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/api/auth/callback`,
         },
-        body: JSON.stringify({
-          email: account.email,
-          password: 'mock-google-password-123',
-        }),
       });
-
-      const result = await response.json();
-
-      if (!result.success) {
-        setError(result.error || 'Google login failed');
+      if (oauthError) {
+        setError('Google sign-in is temporarily unavailable.');
         setLoading(false);
-        return;
       }
-
-      router.push('/overview');
-      router.refresh();
-    } catch (err) {
-      setError('An unexpected error occurred during Google sign in.');
+    } catch {
+      setError('Google sign-in is temporarily unavailable.');
       setLoading(false);
     }
   };
+
 
   const {
     register,
@@ -288,11 +259,6 @@ export default function LoginPage() {
           </p>
         </div>
       </div>
-      <MockGoogleModal
-        isOpen={isGoogleModalOpen}
-        onClose={() => setIsGoogleModalOpen(false)}
-        onSelect={handleGoogleSelect}
-      />
     </div>
   );
 }

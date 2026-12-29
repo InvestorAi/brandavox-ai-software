@@ -23,7 +23,6 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
-import MockGoogleModal from '@/components/ui/MockGoogleModal';
 
 // Zod validation schemas for each step
 const step1Schema = z.object({
@@ -50,7 +49,6 @@ export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [isGoogleModalOpen, setIsGoogleModalOpen] = useState(false);
 
   const isSupabaseConfigured = () => {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -58,33 +56,30 @@ export default function RegisterPage() {
   };
 
   const handleGoogleClick = async () => {
-    if (isSupabaseConfigured()) {
-      setLoading(true);
-      try {
-        const supabase = createClient();
-        await supabase.auth.signInWithOAuth({
-          provider: 'google',
-          options: {
-            redirectTo: `${window.location.origin}/api/auth/callback`,
-          },
-        });
-      } catch (err) {
-        setError('Failed to initialize Google registration');
+    if (!isSupabaseConfigured()) {
+      setError('Google registration is temporarily unavailable.');
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const supabase = createClient();
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/api/auth/callback`,
+        },
+      });
+      if (oauthError) {
+        setError('Google registration is temporarily unavailable.');
         setLoading(false);
       }
-    } else {
-      setIsGoogleModalOpen(true);
+    } catch {
+      setError('Google registration is temporarily unavailable.');
+      setLoading(false);
     }
   };
 
-  const handleGoogleSelect = (account: { email: string; fullName: string }) => {
-    setIsGoogleModalOpen(false);
-    setValue('fullName', account.fullName);
-    setValue('email', account.email);
-    setValue('password', 'mock-google-password-123');
-    setBotVerified(true);
-    setStep(2);
-  };
 
   // Bot check challenge states
   const [botNum1, setBotNum1] = useState(0);
@@ -722,11 +717,6 @@ export default function RegisterPage() {
           Sign in
         </Link>
       </footer>
-      <MockGoogleModal
-        isOpen={isGoogleModalOpen}
-        onClose={() => setIsGoogleModalOpen(false)}
-        onSelect={handleGoogleSelect}
-      />
     </div>
   );
 }

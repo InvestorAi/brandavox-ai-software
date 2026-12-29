@@ -42,30 +42,7 @@ export function InvoicePrintSheet({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      {/* Dynamic CSS block to override stylesheet during browser printing */}
-      <style dangerouslySetInnerHTML={{ __html: `
-        @media print {
-          body * {
-            visibility: hidden !important;
-          }
-          #print-area, #print-area * {
-            visibility: visible !important;
-          }
-          #print-area {
-            position: absolute !important;
-            left: 0 !important;
-            top: 0 !important;
-            width: 100% !important;
-            margin: 0 !important;
-            padding: 2cm !important;
-            background: white !important;
-            color: black !important;
-          }
-          .no-print {
-            display: none !important;
-          }
-        }
-      `}} />
+      {/* Print rules live in globals.css (CSP: no inline <style>). */}
 
       {/* Container */}
       <div className="bg-surface border border-border-custom rounded-card w-full max-w-4xl overflow-hidden flex flex-col my-8 no-print">

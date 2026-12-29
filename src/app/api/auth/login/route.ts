@@ -1,45 +1,65 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { z } from 'zod';
-import { isMysqlConfigured, verifyUserInMysql } from '@/lib/db/mysql';
+import { isMysqlConfigured, updateUserPasswordHash, verifyUserInMysql } from '@/lib/db/mysql';
+import {
+  DUMMY_PASSWORD_HASH,
+  hashPassword,
+  needsPasswordRehash,
+  verifyPassword,
+} from '@/lib/security/password';
 
 const loginSchema = z.object({
-  email: z.string().email('Invalid email address'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
+  email: z.string().email(),
+  password: z.string().min(1),
 });
 
 const isSupabaseConfigured = () => {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  return url && url.trim() !== '' && !url.includes('your-project');
+  return Boolean(url && url.trim() !== '' && !url.includes('your-project'));
 };
+
+const invalidCredentials = () =>
+  NextResponse.json(
+    { success: false, data: null, error: 'Invalid email or password' },
+    { status: 401 }
+  );
+
+const unavailable = () =>
+  NextResponse.json(
+    { success: false, data: null, error: 'Sign-in is temporarily unavailable.' },
+    { status: 503 }
+  );
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
     const result = loginSchema.safeParse(body);
 
     if (!result.success) {
-      return NextResponse.json(
-        {
-          success: false,
-          data: null,
-          error: result.error.issues[0].message,
-        },
-        { status: 400 }
-      );
+      return invalidCredentials();
     }
 
     const { email, password } = result.data;
 
-    // If MySQL is configured, verify user credentials in MySQL
+    // If MySQL is configured, verify user credentials in MySQL.
     if (isMysqlConfigured()) {
       try {
         const user = await verifyUserInMysql(email);
-        if (!user || user.password !== password) {
-          return NextResponse.json(
-            { success: false, data: null, error: 'Invalid email or password' },
-            { status: 400 }
-          );
+        const stored = user?.password ?? DUMMY_PASSWORD_HASH;
+        const matches = await verifyPassword(password, stored);
+        if (!user || !matches) {
+          return invalidCredentials();
+        }
+
+        // Legacy plaintext row: upgrade to a scrypt hash now that the
+        // password has been proven, then never compare plaintext again.
+        if (needsPasswordRehash(stored)) {
+          try {
+            await updateUserPasswordHash(user.id, await hashPassword(password));
+          } catch (err) {
+            console.error('[Auth] Failed to rehash legacy password:', err);
+          }
         }
 
         return NextResponse.json({
@@ -52,42 +72,35 @@ export async function POST(request: NextRequest) {
           },
           error: null,
         });
-      } catch (err: any) {
-        return NextResponse.json(
-          { success: false, data: null, error: `MySQL Auth failure: ${err.message}` },
-          { status: 500 }
-        );
+      } catch (err) {
+        console.error('[Auth] MySQL sign-in failed:', err);
+        return unavailable();
       }
     }
 
     if (!isSupabaseConfigured()) {
-      return NextResponse.json({
-        success: true,
-        data: {
-          user: {
-            id: 'mock-user-123',
-            email: email,
-          },
-        },
-        error: null,
-      });
+      // Fail closed: no account backend, no sign-in. Never mock success.
+      return unavailable();
     }
-    const supabase = await createClient();
 
+    const supabase = await createClient();
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
 
-    if (error) {
-      return NextResponse.json(
-        {
-          success: false,
-          data: null,
-          error: error.message,
-        },
-        { status: 400 }
-      );
+    if (error || !data.user) {
+      if (error?.status === 429) {
+        return NextResponse.json(
+          {
+            success: false,
+            data: null,
+            error: 'Too many attempts. Please try again later.',
+          },
+          { status: 429 }
+        );
+      }
+      return invalidCredentials();
     }
 
     return NextResponse.json({
@@ -100,7 +113,8 @@ export async function POST(request: NextRequest) {
       },
       error: null,
     });
-  } catch (err: unknown) {
+  } catch (err) {
+    console.error('[Auth] Sign-in failed:', err);
     return NextResponse.json(
       {
         success: false,
