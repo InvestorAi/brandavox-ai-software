@@ -24,11 +24,16 @@ export interface NativeVoice {
   language: string;
   locale: string;
   note: string;
+  provider?: 'edge' | 'mms';
+  model?: string;
 }
 
 export const NATIVE_VOICES: NativeVoice[] = [
   // Nigeria
   { id: 'en-NG-AbeoNeural', name: 'Abeo', gender: 'male', country: 'Nigeria', language: 'English', locale: 'en-NG', note: 'Nigerian male narrator, warm and clear' },
+  { id: 'ig-NG-MmsNeural', name: 'Igbo Voice', gender: 'female', country: 'Nigeria', language: 'Igbo', locale: 'ig-NG', note: 'Igbo voice for translated scripts', provider: 'mms', model: 'facebook/mms-tts-ibo' },
+  { id: 'ha-NG-MmsNeural', name: 'Hausa Voice', gender: 'female', country: 'Nigeria', language: 'Hausa', locale: 'ha-NG', note: 'Hausa voice for translated scripts', provider: 'mms', model: 'facebook/mms-tts-hau' },
+  { id: 'yo-NG-MmsNeural', name: 'Yoruba Voice', gender: 'female', country: 'Nigeria', language: 'Yoruba', locale: 'yo-NG', note: 'Yoruba voice for translated scripts', provider: 'mms', model: 'facebook/mms-tts-yor' },
   { id: 'en-NG-EzinneNeural', name: 'Ezinne', gender: 'female', country: 'Nigeria', language: 'English', locale: 'en-NG', note: 'Nigerian female narrator, bright and warm' },
   // Kenya
   { id: 'en-KE-ChilembaNeural', name: 'Chilemba', gender: 'male', country: 'Kenya', language: 'English', locale: 'en-KE', note: 'Kenyan male voice' },
@@ -113,6 +118,8 @@ export function castVoice(profile: { gender: string; age: string; region: string
     ['ghana', 'Nigeria'], ['accra', 'Nigeria'],
   ];
   const country = countryHints.find(([hint]) => region.includes(hint))?.[1] ?? 'Nigeria';
+  const langHint = ['igbo','hausa','yoruba'].find((l) => region.includes(l));
+  if (langHint) { const lv = NATIVE_VOICES.find((v) => v.language.toLowerCase() === langHint); if (lv) return { voice: lv, age }; }
   const pool = NATIVE_VOICES.filter((v) => v.country === country && v.gender === gender);
   const voice = pool.find((v) => v.language === 'English') ?? pool[0] ??
     NATIVE_VOICES.find((v) => v.gender === gender)!;

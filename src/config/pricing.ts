@@ -74,7 +74,7 @@ export const PLANS: PlanTier[] = [
       voiceStudio: true,
       voiceCloning: false,
       renders: true,
-      translation: false,
+      translation: true,
       nicheLibrary: true,
       noWatermark: false,
     },
@@ -173,7 +173,7 @@ export const CREDIT_COSTS = {
   /** One Story Architect script generation (charged on top of raw tokens). */
   storyScript: 2000,
   /** One script translation. */
-  translation: 500,
+  translation: 0,
   /** One storyboard/studio image. */
   image: 1,
   /** One finished-video render/export. */

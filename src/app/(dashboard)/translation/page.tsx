@@ -71,7 +71,7 @@ export default function ScriptTranslationPage() {
     <div className="space-y-8 font-sans text-xs">
       <PageHeader
         title="Script Translation"
-        description="Translate your script into another language, adapted the way people actually speak it. Each translation costs 500 text credits."
+        description="Translate your script into another language, adapted the way people actually speak it. Free for every signed-in user, up to 20 translations a day."
       />
 
       {error && (

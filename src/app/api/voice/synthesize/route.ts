@@ -75,6 +75,18 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    if (voice.provider === 'mms' && voice.model) {
+      const token = process.env.HF_TOKEN || process.env.HUGGINGFACE_API_KEY;
+      const res = await fetch(`https://router.huggingface.co/hf-inference/models/${voice.model}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ inputs: text.slice(0, 500) }),
+      });
+      if (!res.ok) throw new Error(`mms ${res.status}`);
+      const audio = Buffer.from(await res.arrayBuffer());
+      if (audio.length < 1000) throw new Error('empty audio');
+      return new NextResponse(new Uint8Array(audio), { status: 200, headers: { 'Content-Type': res.headers.get('content-type') || 'audio/wav', 'Content-Disposition': `attachment; filename="zreela-voice-${voice.language.toLowerCase()}.wav"`, 'Cache-Control': 'private, no-store' } });
+    }
     const tts = new MsEdgeTTS();
     await tts.setMetadata(voice.id, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
     const { audioStream } = tts.toStream(text, {

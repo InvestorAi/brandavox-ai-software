@@ -441,7 +441,7 @@ export async function refundCredits(
 // Rate limiting (fixed window, per organisation)
 // ---------------------------------------------------------------------
 
-export type MeteredAction = 'story-create' | 'storyboard' | 'render' | 'image-generate' | 'translation' | 'voice';
+export type MeteredAction = 'story-create' | 'storyboard' | 'render' | 'image-generate' | 'translation' | 'translation-daily' | 'voice';
 
 const RATE_LIMITS: Record<MeteredAction, { limit: number; windowMs: number }> = {
   'story-create': { limit: 6, windowMs: 60_000 },
@@ -449,6 +449,7 @@ const RATE_LIMITS: Record<MeteredAction, { limit: number; windowMs: number }> = 
   render: { limit: 6, windowMs: 60_000 },
   'image-generate': { limit: 4, windowMs: 60_000 },
   translation: { limit: 10, windowMs: 60_000 },
+  'translation-daily': { limit: 20, windowMs: 86_400_000 },
   voice: { limit: 10, windowMs: 60_000 },
 };
 

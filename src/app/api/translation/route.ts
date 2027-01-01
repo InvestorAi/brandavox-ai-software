@@ -11,8 +11,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireStoryAccess } from '@/lib/story/access';
 import { resolveAIProvider, MockAIProvider } from '@/lib/ai/provider';
-import { CREDIT_COSTS } from '@/config/pricing';
-import { checkRateLimit, getOrgPlan, refundCredits, reserveCredits } from '@/lib/credits/server';
+import { checkRateLimit } from '@/lib/credits/server';
 
 export const runtime = 'nodejs';
 export const maxDuration = 120;
@@ -42,6 +41,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const daily = await checkRateLimit(access.organizationId, 'translation-daily');
+    if (!daily.allowed) {
+      return NextResponse.json(
+        { success: false, data: null, error: 'You have used your 20 free translations for today. Come back tomorrow.' },
+        { status: 429, headers: { 'Retry-After': String(daily.retryAfterSeconds) } }
+      );
+    }
+
     const body = await request.json().catch(() => ({}));
     const text = typeof body?.text === 'string' ? body.text.trim() : '';
     const languageKey = typeof body?.language === 'string' ? body.language : '';
@@ -67,15 +74,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Plan gate (audit M3): translation is a paid-plan feature.
-    const plan = await getOrgPlan(access.organizationId);
-    if (!plan.features.translation) {
-      return NextResponse.json(
-        { success: false, data: null, error: 'Script translation is not included in your plan. Upgrade your plan to use it — see /pricing.' },
-        { status: 403 }
-      );
-    }
-
     const provider = await resolveAIProvider();
     if (provider instanceof MockAIProvider) {
       return NextResponse.json(
@@ -87,17 +85,6 @@ export async function POST(request: NextRequest) {
         { status: 503 }
       );
     }
-
-    const reservation = await reserveCredits(access.organizationId, {
-      text: CREDIT_COSTS.translation,
-    });
-    if (reservation && !reservation.sufficient) {
-      return NextResponse.json(
-        { success: false, data: null, error: "Your plan's text credits for this period are used up." },
-        { status: 402 }
-      );
-    }
-    const balance = reservation?.balance ?? null;
 
     const systemPrompt =
       'You are a professional translator for video scripts and marketing copy. ' +
@@ -125,7 +112,6 @@ export async function POST(request: NextRequest) {
     }
 
     if (!translation) {
-      await refundCredits(access.organizationId, { text: CREDIT_COSTS.translation });
       console.error('Translation failed:', lastError);
       return NextResponse.json(
         {
@@ -140,7 +126,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       data: { translation, language: languageKey, slang },
-      meta: balance ? { credits: balance } : {},
+      meta: { freeDailyLimit: 20 },
       error: null,
     });
   } catch (err) {
